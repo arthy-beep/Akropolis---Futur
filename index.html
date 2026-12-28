@@ -247,7 +247,7 @@ main{max-width:1540px;padding-top:18px}
   .board-top h2{font-size:14px!important;margin:1px 0 0!important}
   .turn-pill{padding:5px 8px;font-size:10px}
   .board-wrap{min-height:unset;height:clamp(285px,43svh,435px);border-radius:9px}
-  #boardSvg{width:100%;height:100%;min-height:0;touch-action:pan-y;}
+  #boardSvg{width:100%;height:100%;min-height:0;touch-action:none;}
   .board-hint{min-height:20px;padding:5px 4px 0;display:block;font-size:10px;line-height:1.3}
   .board-hint span{display:block;margin-bottom:2px}
   #previewText{font-weight:bold}
@@ -299,6 +299,7 @@ main{max-width:1540px;padding-top:18px}
 @media(hover:none){.anchor-hex:hover{fill:rgba(255,255,255,.045);stroke:rgba(52,92,89,.13)}}
 
 
+.all-cities-panel{grid-column:1/-1;padding:10px 12px;margin-bottom:8px}.all-cities-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#425b56;margin-bottom:8px}.all-cities-head span{font-size:10px;color:#78837a}.all-cities-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.city-mini-card{border:1px solid #d8cdb8;border-radius:10px;padding:6px;background:#faf7ef;min-width:0}.city-mini-card.active{outline:2px solid #b88d43;background:#fffaf0}.city-mini-title{font-size:10px;font-weight:700;display:flex;justify-content:space-between;gap:4px}.city-mini-svg{width:100%;height:90px;display:block;margin-top:3px}.city-mini-meta{font-size:9px;color:#66746d;display:flex;justify-content:space-between}.preview-confirm{touch-action:manipulation}@media(max-width:700px){.all-cities-panel{order:0;padding:7px}.all-cities-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.city-mini-card{padding:4px}.city-mini-svg{height:65px}.city-mini-title{font-size:9px}.city-mini-meta{font-size:8px}}
 .board-tools{display:flex;align-items:center;gap:4px;margin-left:auto;margin-right:2px;flex:none}
 .board-tools button{width:29px;height:29px;border-radius:50%;border:1px solid #d3c7b1;background:#f8f3e8;color:#49615b;font: bold 16px Arial,sans-serif;line-height:1;box-shadow:0 1px 3px #4d59451a}
 .board-tools button:active{background:#eadab8;transform:scale(.96)}
@@ -395,10 +396,11 @@ main{max-width:1540px;padding-top:18px}
       </div>
     </div>
     <div class="game-layout">
+      <section class="panel all-cities-panel" id="allCitiesPanel"><div class="all-cities-head"><b>Les cités en direct</b><span>Vue de tous les architectes</span></div><div id="allCitiesGrid" class="all-cities-grid"></div></section>
       <section class="panel board-panel">
         <div class="board-top"><div><div class="eyebrow">Cité de l’architecte actif</div><h2 id="boardPlayerName" style="margin:3px 0 0">Votre cité</h2></div><div class="board-tools" aria-label="Zoom du plateau"><button type="button" id="zoomOut" aria-label="Dézoomer">−</button><button type="button" id="zoomFit" aria-label="Recentrer le plateau">⌂</button><button type="button" id="zoomIn" aria-label="Zoomer">+</button></div><div class="turn-pill" id="turnPill">Tour 1 · Joueur 1</div></div>
         <div id="boardWrap" class="board-wrap"><svg id="boardSvg" role="img" aria-label="Plateau hexagonal de la cité"></svg></div>
-        <div class="board-hint"><span id="placementHint">Sélectionnez une tuile dans le chantier.</span><span id="previewText"></span></div>
+        <div class="board-hint"><span id="placementHint">Sélectionnez une tuile dans le chantier.</span><span id="previewText"></span><button type="button" class="btn btn-primary btn-small" id="confirmPlacement" style="display:none;margin-top:6px">Confirmer la pose</button></div>
         <div class="legend">
           <span><i class="dot" style="background:var(--house)"></i> Habitations</span><span><i class="dot" style="background:var(--market)"></i> Marchés</span><span><i class="dot" style="background:var(--barracks)"></i> Casernes</span><span><i class="dot" style="background:var(--temple)"></i> Temples</span><span><i class="dot" style="background:var(--garden)"></i> Jardins</span><span><i class="dot" style="background:var(--quarry)"></i> Carrières</span>
         </div>
@@ -466,6 +468,8 @@ const GAME_DATA = {
     {weight:1,cells:['quarry','plaza','plaza']}
   ],
   plazaStarValues:[1,1,1,2,2,3],
+  // Tuile de départ triangulaire à trois hexagones.
+  // La composition reste isolée ici pour pouvoir être alignée au matériel du livret.
   startTile:[
     {offset:{q:0,r:0},piece:{kind:'quarry'}},
     {offset:{q:1,r:0},piece:{kind:'plaza',district:'house',stars:1}},
@@ -616,7 +620,7 @@ function saveLocal(){if(!state)return;try{localStorage.setItem('acropole-prototy
 function readLocal(){try{const raw=localStorage.getItem('acropole-prototype-save');return raw?JSON.parse(raw):null;}catch(e){return null;}}
 function enterGame(s){state=s;$('configScreen').style.display='none';$('gameScreen').style.display='block';renderAll();}
 function backToConfig(){state=null;$('gameScreen').style.display='none';$('configScreen').style.display='block';const saved=readLocal();$('resumeBox').style.display=saved&&!saved.gameOver?'flex':'none';}
-function renderAll(){if(!state)return;renderGameHeader();renderPlayers();renderMarket();renderSelection();renderBoard();renderMissions();renderLog();renderScoreArea();saveLocal();scheduleAI();}
+function renderAll(){if(!state)return;renderGameHeader();renderPlayers();renderAllCities();renderMarket();renderSelection();renderBoard();renderMissions();renderLog();renderScoreArea();saveLocal();scheduleAI();}
 function renderGameHeader(){
   const p=state.players[state.currentPlayer];$('boardPlayerName').textContent=p.name;
   $('turnPill').textContent=state.gameOver?'Partie terminée':`Tour ${state.round} · ${p.name}`;
@@ -647,9 +651,9 @@ function renderMarket(){
   $('reserveDisplay').innerHTML=`<span><b>Réserve de pioche</b><br>${state.stacks.length} pile(s) de ${state.players.length+1} tuile(s)</span><span class="deck-stack" aria-hidden="true"><i></i><i></i><i></i></span>`;
 }
 function renderSelection(){
-  const pick=state.phase==='pick';$('selectionStandard').style.display=(state.phase==='athenaPick'||state.phase==='athenaPlace')?'none':(window.matchMedia('(max-width: 700px)').matches?'flex':'block');$('selectedTilePreview').innerHTML=state.phase==='place'&&state.selectedTile?tileThumb(state.selectedTile):'';$('athenaPrompt').style.display=(state.phase==='athenaPick'||state.phase==='athenaPlace')?'block':'none';$('rotateControls').style.display=state.phase==='place'?'flex':'none';
+  const pick=state.phase==='pick';$('selectionStandard').style.display=(state.phase==='athenaPick'||state.phase==='athenaPlace')?'none':(window.matchMedia('(max-width: 700px)').matches?'flex':'block');$('selectedTilePreview').innerHTML=state.phase==='place'&&state.selectedTile?tileThumb(state.selectedTile):'';$('athenaPrompt').style.display=(state.phase==='athenaPick'||state.phase==='athenaPlace')?'block':'none';$('rotateControls').style.display=state.phase==='place'?'flex':'none';$('confirmPlacement').style.display=state.phase==='place'&&state.previewAnchor&&state.previewValid?'inline-flex':'none';
   if(state.phase==='pick'){$('selectionTitle').textContent='À vous de choisir';$('selectionHint').textContent=`Choisissez une tuile. Chaque tuile qui la précède coûte une pierre ; sans pierre, seule la première est accessible.`;$('placementHint').textContent='Sélectionnez une tuile dans le chantier.';}
-  else if(state.phase==='place'){$('selectionTitle').textContent='Placez votre tuile';$('selectionHint').textContent='Survolez une case puis cliquez pour poser. Faites tourner la forme si nécessaire.';$('placementHint').textContent='Choisissez l’ancrage de la tuile sur le plateau.';}
+  else if(state.phase==='place'){$('selectionTitle').textContent='Placez votre tuile';$('selectionHint').textContent='Déplacez la tuile sur la cité, relâchez pour prévisualiser, puis confirmez la pose.';$('placementHint').textContent=state.previewAnchor?'Emplacement prévisualisé : vérifiez le sens puis confirmez.':'Faites glisser la tuile sur la cité pour prévisualiser.';}
   else if(state.phase==='athenaPick'){$('selectionTitle').textContent='Récompense d’Athéna';$('selectionHint').textContent='Choisissez une mini-tuile offerte par la carte Construction validée.';$('placementHint').textContent='Choisissez une mini-tuile dans le panneau Athena.';}
   else if(state.phase==='athenaPlace'){$('selectionTitle').textContent='Placez la mini-tuile';$('selectionHint').textContent='Touchez une case de la cité pour ajouter votre mini-tuile gratuite.';$('placementHint').textContent='Choisissez une case pour la mini-tuile Athena.';}
   else {$('selectionTitle').textContent='Partie terminée';$('selectionHint').textContent='Le décompte final est disponible ci-dessous.';$('placementHint').textContent='Fin de la partie.';}
@@ -664,6 +668,19 @@ function renderMissions(){
   }).join('')+`<div class="note">Statue : ${p.statueParts.length}/4 éléments. Une statue complète fait passer chaque pierre conservée à 5 points au décompte final.</div>`;
 }
 function renderLog(){$('logList').innerHTML=state.log.slice(0,12).map(l=>`<div class="log-item"><strong>T${l.turn}</strong> · ${escapeHtml(l.text)}</div>`).join('');}
+function renderAllCities(){
+  const host=$('allCitiesGrid');if(!host||!state)return;
+  host.innerHTML=state.players.map((p,i)=>{
+    const {tops}=getTopMap(p.city),items=[...tops.entries()].map(([k,v])=>({pos:parseKey(k),...v}));
+    const minQ=Math.min(...items.map(x=>x.pos.q)),maxQ=Math.max(...items.map(x=>x.pos.q)),minR=Math.min(...items.map(x=>x.pos.r)),maxR=Math.max(...items.map(x=>x.pos.r));
+    const xy=c=>({x:Math.sqrt(3)*22*(c.q+c.r/2),y:33*c.r});
+    const xs=items.map(x=>xy(x.pos).x),ys=items.map(x=>xy(x.pos).y),pad=28;
+    const vb=`${Math.min(...xs)-pad} ${Math.min(...ys)-pad} ${Math.max(...xs)-Math.min(...xs)+pad*2||56} ${Math.max(...ys)-Math.min(...ys)+pad*2||56}`;
+    const art=items.map(x=>{const pt=xy(x.pos),y=pt.y-(x.level-1)*6;return `<polygon points="${hexPoints(pt.x,y,21)}" fill="${hexColor(x.piece)}" stroke="#665f50" stroke-width="1.5"/>${pieceIcon(x.piece,pt.x,y)}${x.level>1?`<circle cx="${pt.x+14}" cy="${y-14}" r="6" fill="#203f48"/><text x="${pt.x+14}" y="${y-11}" text-anchor="middle" font-size="8" fill="white">${x.level}</text>`:''}`;}).join('');
+    const active=i===state.currentPlayer;
+    return `<div class="city-mini-card ${active?'active':''}"><div class="city-mini-title"><span>${escapeHtml(p.name)}</span><span>${active?'●':''}</span></div><svg class="city-mini-svg" viewBox="${vb}" preserveAspectRatio="xMidYMid meet"><g>${art}</g></svg><div class="city-mini-meta"><span>${items.length} cases</span><span>◆ ${p.stones} pierres</span></div></div>`;
+  }).join('');
+}
 function renderBoard(){
   const p=state.players[state.currentPlayer],{tops,stacks}=getTopMap(p.city),b=getCityBounds(p.city),size=34,step=34*1.5;
   const coords=[...tops.keys()].map(parseKey);const anchorMinQ=b.minQ-2,anchorMaxQ=b.maxQ+2,anchorMinR=b.minR-2,anchorMaxR=b.maxR+2;
@@ -678,7 +695,7 @@ function renderBoard(){
   for(const [k,arr] of stacks){const pos=parseKey(k),base=xy(pos);arr.sort((a,b)=>a.level-b.level);for(let i=0;i<arr.length;i++){
       const item=arr[i],isTop=i===arr.length-1,yy=base.y-(item.level-1)*10;
       if(!isTop){cells+=`<polygon points="${hexPoints(base.x,yy+4,size*.96)}" fill="#7e8984" opacity=".55" stroke="#fff8e9" stroke-width="1"/>`;continue;}
-      cells+=`<polygon class="hex" points="${hexPoints(base.x,yy,size)}" fill="${hexColor(item.piece)}"/><polygon points="${hexPoints(base.x,yy,size*.89)}" fill="none" stroke="#fff" stroke-opacity=".26" stroke-width="1.2"/>${pieceIcon(item.piece,base.x,yy)}${item.level>1?`<circle cx="${base.x+22}" cy="${yy-21}" r="10" fill="#203f48" stroke="#f5e5bd" stroke-width="1.5"/><text class="height-badge" x="${base.x+22}" y="${yy-17.5}">${item.level}</text>`:''}${item.mini?`<text class="cell-label" x="${base.x}" y="${yy+23}">ATH</text>`:''}`;
+      cells+=`<polygon class="hex" points="${hexPoints(base.x,yy,size)}" fill="${hexColor(item.piece)}"/><polygon points="${hexPoints(base.x,yy,size*.89)}" fill="none" stroke="#fff" stroke-opacity=".26" stroke-width="1.2"/>${String(item.tileId).startsWith('start-')?`<polygon points="${hexPoints(base.x,yy,size*.98)}" fill="none" stroke="#b58a43" stroke-width="2.1" stroke-dasharray="3 2"/>`:''}${pieceIcon(item.piece,base.x,yy)}${item.level>1?`<circle cx="${base.x+22}" cy="${yy-21}" r="10" fill="#203f48" stroke="#f5e5bd" stroke-width="1.5"/><text class="height-badge" x="${base.x+22}" y="${yy-17.5}">${item.level}</text>`:''}${item.mini?`<text class="cell-label" x="${base.x}" y="${yy+23}">ATH</text>`:''}`;
     }}
   boardViewBox={x:minX,y:minY,w:maxX-minX,h:maxY-minY};boardZoom=1;applyBoardViewBox();$('boardSvg').innerHTML=`<defs><filter id="soft"><feGaussianBlur stdDeviation="1.8"/></filter></defs><g id="anchorLayer">${anchors}</g><g id="cityLayer">${cells}</g><g id="hoverLayer"></g>`;
   $('boardSvg').setAttribute('preserveAspectRatio','xMidYMid meet');
@@ -691,11 +708,11 @@ function applyBoardViewBox(){
 }
 function changeBoardZoom(delta){boardZoom=Math.max(1,Math.min(2.2,boardZoom+delta));applyBoardViewBox();}
 function renderHover(anchor){
-  const layer=$('hoverLayer');if(!layer||!state)return;layer.innerHTML='';
+  const layer=$('hoverLayer');if(!layer||!state)return;layer.innerHTML='';state.hoverAnchor=anchor;
   if(state.phase==='place'&&state.selectedTile){
-    const cand=evaluatePlacement(state.players[state.currentPlayer].city,state.selectedTile,anchor,state.rotation),cells=getFootprint(state.selectedTile,anchor,state.rotation),map=getTopMap(state.players[state.currentPlayer].city);
+    const cand=evaluatePlacement(state.players[state.currentPlayer].city,state.selectedTile,anchor,state.rotation);state.previewValid=!!cand.valid;const cells=getFootprint(state.selectedTile,anchor,state.rotation),map=getTopMap(state.players[state.currentPlayer].city);
     const level=cand.level||1;
-    layer.innerHTML=cells.map(c=>{const x=Math.sqrt(3)*34*(c.q+c.r/2),y=51*c.r-(level-1)*10;return `<polygon class="${cand.valid?'preview-valid':'preview-invalid'}" points="${hexPoints(x,y,34)}"/>`;}).join('');
+    layer.innerHTML=cells.map(c=>{const x=Math.sqrt(3)*34*(c.q+c.r/2),y=51*c.r-(level-1)*10;return `<polygon class="${cand.valid?'preview-valid':'preview-invalid'}" points="${hexPoints(x,y,34)}" fill="${hexColor(c.piece)}" fill-opacity=".88"/>${pieceIcon(c.piece,x,y)}`;}).join('');
     if(cand.valid){const impact=previewImpact(state.players[state.currentPlayer],state.selectedTile,cand);$('previewText').textContent=`${cand.reason} · impact immédiat estimé ${impact>=0?'+':''}${impact} pt${Math.abs(impact)>1?'s':''}`;}
     else $('previewText').textContent=cand.reason;
     $('previewText').style.color=cand.valid?'#3b7650':'#a44f3f';
@@ -739,7 +756,7 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':
 
 function selectMarket(index){
   if(state.phase!=='pick'||state.gameOver)return;const player=state.players[state.currentPlayer];if(index>player.stones){showToast('Vous ne possédez pas assez de pierres pour cette tuile.');return;}
-  const tile=state.market[index];player.stones-=index;state.reserve+=index;state.market.splice(index,1);state.selectedTile=tile;state.selectedIndex=index;state.rotation=0;state.phase='place';
+  const tile=state.market[index];player.stones-=index;state.reserve+=index;state.market.splice(index,1);state.selectedTile=tile;state.selectedIndex=index;state.rotation=0;state.previewAnchor=null;state.hoverAnchor=null;state.phase='place';
   addLog(`${player.name} choisit une tuile au rang ${index+1} et paie ${index} pierre(s).`);
   if(state.market.length===1){if(state.stacks.length){const leftover=state.market[0];state.market=[leftover,...state.stacks.shift()];state.pendingRefill=true;addLog('Le chantier est réapprovisionné ; le marqueur d’architecte passera au joueur suivant.');}else state.endAfterTurn=true;}
   renderAll();
@@ -751,7 +768,7 @@ function placeSelected(anchor){
   p.city.push({id:tileId,level:c.level,mini:false,cells:c.cells.map(x=>({q:x.q,r:x.r,piece:x.piece}))});
   const quarryCount=c.covered.filter(x=>x.piece.kind==='quarry').length;const gained=Math.min(quarryCount,state.reserve);p.stones+=gained;state.reserve-=gained;
   addLog(`${p.name} pose une tuile au niveau ${c.level}${gained?` et récupère ${gained} pierre(s)`:''}.`);
-  state.selectedTile=null;state.selectedIndex=null;state.rotation=0;
+  state.selectedTile=null;state.selectedIndex=null;state.rotation=0;state.previewAnchor=null;
   if(state.athena){const newM=state.missions.filter(m=>!p.completedMissions.includes(m.id)&&missionSatisfied(p,m));if(newM.length){state.pendingRewards=newM.map(m=>m.id);state.phase='athenaPick';renderAll();return;}}
   finishTurn();
 }
@@ -760,10 +777,10 @@ function finishTurn(){
   const prev=state.currentPlayer;state.currentPlayer=(state.currentPlayer+1)%state.players.length;
   if(state.pendingRefill){state.chief=state.currentPlayer;state.pendingRefill=false;state.round++;}
   else if(state.currentPlayer===state.chief)state.round++;
-  state.phase='pick';state.selectedTile=null;state.selectedIndex=null;state.rotation=0;state.pendingReward=null;state.pendingMission=null;
+  state.phase='pick';state.selectedTile=null;state.selectedIndex=null;state.rotation=0;state.previewAnchor=null;state.hoverAnchor=null;state.pendingReward=null;state.pendingMission=null;
   state.undoSnapshot=snapshotOf(state);renderAll();
 }
-function rotateSelected(n){if(state.phase!=='place')return;state.rotation=(state.rotation+n+6)%6;renderAll();}
+function rotateSelected(n){if(state.phase!=='place')return;state.rotation=(state.rotation+n+6)%6;renderAll();if(state.previewAnchor)renderHover(state.previewAnchor);else if(state.hoverAnchor)renderHover(state.hoverAnchor);}
 function undoTurn(){if(!state?.undoSnapshot||state.gameOver)return;const snap=clone(state.undoSnapshot);state=snap;state.undoSnapshot=snapshotOf(state);renderAll();showToast('Le tour en cours a été annulé.');}
 
 function renderAthenaPrompt(){
@@ -857,10 +874,13 @@ const originalRenderAll=renderAll;
 renderAll=function(){originalRenderAll();maybeSetPrompt();};
 
 $('zoomIn').addEventListener('click',()=>changeBoardZoom(.2));$('zoomOut').addEventListener('click',()=>changeBoardZoom(-.2));$('zoomFit').addEventListener('click',()=>{boardZoom=1;applyBoardViewBox();});
-$('boardSvg').addEventListener('pointermove',e=>{const target=e.target.closest('[data-cell]');if(!target)return;const a=parseKey(target.dataset.cell);renderHover(a);});
-$('boardSvg').addEventListener('pointerdown',e=>{const target=e.target.closest('[data-cell]');if(!target||!state)return;renderHover(parseKey(target.dataset.cell));},{passive:true});
-$('boardSvg').addEventListener('pointerleave',()=>{if($('hoverLayer'))$('hoverLayer').innerHTML='';$('previewText').textContent='';});
-$('boardSvg').addEventListener('click',e=>{const target=e.target.closest('[data-cell]');if(!target||!state)return;const a=parseKey(target.dataset.cell);if(state.phase==='place')placeSelected(a);else if(state.phase==='athenaPlace')placeAthenaReward(a);});
+let boardPointerDown=false;
+$('boardSvg').addEventListener('pointermove',e=>{if(!state||state.phase!=='place')return;state.previewAnchor=null;const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-cell]');if(!el)return;renderHover(parseKey(el.dataset.cell));});
+$('boardSvg').addEventListener('pointerdown',e=>{if(!state)return;const target=e.target.closest('[data-cell]');if(!target)return;boardPointerDown=true;$('boardSvg').setPointerCapture?.(e.pointerId);renderHover(parseKey(target.dataset.cell));});
+$('boardSvg').addEventListener('pointerup',e=>{if(!boardPointerDown||!state)return;boardPointerDown=false;const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-cell]');if(!el)return;const a=parseKey(el.dataset.cell);if(state.phase==='place'){state.previewAnchor=a;renderHover(a);renderSelection();}else if(state.phase==='athenaPlace')placeAthenaReward(a);});
+$('boardSvg').addEventListener('pointerleave',()=>{if(!boardPointerDown&&state?.phase==='place'&&!state.previewAnchor){if($('hoverLayer'))$('hoverLayer').innerHTML='';$('previewText').textContent='';}});
+$('boardSvg').addEventListener('click',e=>{if(!state)return;const target=e.target.closest('[data-cell]');if(target&&state.phase==='place'){const a=parseKey(target.dataset.cell);state.previewAnchor=a;renderHover(a);renderSelection();}});
+$('confirmPlacement').addEventListener('click',()=>{if(state?.phase==='place'&&state.previewAnchor)placeSelected(state.previewAnchor);});
 $('rotateLeft').addEventListener('click',()=>rotateSelected(-1));$('rotateRight').addEventListener('click',()=>rotateSelected(1));$('cancelPlacement').addEventListener('click',undoTurn);
 $('undoBtn').addEventListener('click',undoTurn);
 $('exportBtn').addEventListener('click',()=>{
