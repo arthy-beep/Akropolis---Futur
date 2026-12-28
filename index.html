@@ -194,16 +194,14 @@ main{max-width:1540px;padding-top:18px}
 .selection-title{font-size:14px;color:#604a25}
 .btn{min-height:40px}
 .btn-small{min-height:34px}
-/* More tactile, layered hexes */
-.hex{stroke:#fff9e9;stroke-width:2.6;stroke-linejoin:round;filter:drop-shadow(0 3px 2px rgba(36,48,42,.22))}
-.hex-side{filter:drop-shadow(0 3px 2px rgba(24,38,34,.26));stroke-linejoin:round}
-.hex-under{filter:drop-shadow(0 1px 1px rgba(20,35,31,.18))}
-.hex-top{filter:drop-shadow(0 4px 3px rgba(24,38,34,.3))}
-.anchor-hex{fill:rgba(255,255,255,.045);stroke:rgba(52,92,89,.13);stroke-width:1.15;cursor:pointer}
-.anchor-hex:hover{fill:rgba(219,180,99,.20);stroke:rgba(153,112,43,.55)}
-.preview-valid{fill:rgba(88,153,106,.46);stroke:#36794b;stroke-width:2.8;stroke-dasharray:6 3}
-.preview-invalid{fill:rgba(183,83,65,.4);stroke:#a74c3d;stroke-width:2.8;stroke-dasharray:6 3}
-.height-badge{font-size:10px}
+/* Le plateau conserve son rendu d'origine ; seul l'empilement reçoit une tranche discrète. */
+.hex{stroke:#fffaf0;stroke-width:2.1;stroke-linejoin:round;filter:drop-shadow(0 3px 2px rgba(29,48,48,.17))}
+.hex-side{filter:drop-shadow(0 2px 1px rgba(24,38,34,.20));stroke-linejoin:round}
+.anchor-hex{fill:rgba(255,255,255,.015);stroke:rgba(42,82,84,.05);stroke-width:1;cursor:pointer}
+.anchor-hex:hover{fill:rgba(229,190,103,.12);stroke:rgba(160,121,54,.36)}
+.preview-valid{fill:rgba(95,154,106,.43);stroke:#427d52;stroke-width:2.2;stroke-dasharray:5 3}
+.preview-invalid{fill:rgba(183,83,65,.35);stroke:#a74c3d;stroke-width:2.2;stroke-dasharray:5 3}
+.height-badge{font-size:9px}
 /* Score and utility controls */
 .game-actions .btn{border-radius:8px}
 .toast{bottom:calc(15px + env(safe-area-inset-bottom));z-index:60}
@@ -765,10 +763,10 @@ function renderBoard(){
     const pos=parseKey(k),base=xy(pos);arr.sort((a,b)=>a.level-b.level);
     for(let i=0;i<arr.length;i++){
       const item=arr[i],yy=base.y-(item.level-1)*12;
-      // Chaque étage possède une tranche visible et une face supérieure : la hauteur se lit même sous une tuile.
-      cells+=`<polygon class="hex-side" points="${hexPoints(base.x,yy+8,size*.985)}" fill="#59635f" stroke="#344743" stroke-width="1.5"/>`;
-      cells+=`<polygon class="hex ${i===arr.length-1?'hex-top':'hex-under'}" points="${hexPoints(base.x,yy,size*.96)}" fill="${hexColor(item.piece)}" stroke="#fff8e8" stroke-width="2.2"/>`;
-      cells+=`<polygon points="${hexPoints(base.x,yy,size*.82)}" fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="1.35"/>`;
+      // Les tuiles au sol gardent exactement leur rendu plat d'origine.
+      // Une tranche fine apparaît uniquement sous une tuile posée en hauteur.
+      if(item.level>1) cells+=`<polygon class="hex-side" points="${hexPoints(base.x,yy+7,size*.96)}" fill="#59635f" stroke="#344743" stroke-width="1.15"/>`;
+      cells+=`<polygon class="hex" points="${hexPoints(base.x,yy,size)}" fill="${hexColor(item.piece)}" stroke="#fffaf0" stroke-width="2.1"/>`;
       if(i===arr.length-1){
         cells+=`${String(item.tileId).startsWith('start-')?`<polygon points="${hexPoints(base.x,yy,size*.98)}" fill="none" stroke="#b58a43" stroke-width="2.1" stroke-dasharray="3 2"/>`:''}${pieceIcon(item.piece,base.x,yy)}${item.level>1?`<circle cx="${base.x+22}" cy="${yy-21}" r="10" fill="#203f48" stroke="#f5e5bd" stroke-width="1.5"/><text class="height-badge" x="${base.x+22}" y="${yy-17.5}">${item.level}</text>`:''}${item.mini?`<text class="cell-label" x="${base.x}" y="${yy+23}">ATH</text>`:''}`;
       }
@@ -789,14 +787,14 @@ function renderHover(anchor){
   if(state.phase==='place'&&state.selectedTile){
     const cand=evaluatePlacement(state.players[state.currentPlayer].city,state.selectedTile,anchor,state.rotation);state.previewValid=!!cand.valid;const cells=getFootprint(state.selectedTile,anchor,state.rotation),map=getTopMap(state.players[state.currentPlayer].city);
     const level=cand.level||1;
-    layer.innerHTML=cells.map(c=>{const x=Math.sqrt(3)*34*(c.q+c.r/2),y=51*c.r-(level-1)*12;return `<polygon class="hex-side preview-side" points="${hexPoints(x,y+9,33)}" fill="#59635f" stroke="#344743" stroke-width="1.5"/><polygon class="${cand.valid?'preview-valid':'preview-invalid'}" points="${hexPoints(x,y,34)}" fill="${hexColor(c.piece)}" fill-opacity=".9"/>${pieceIcon(c.piece,x,y)}`;}).join('');
+    layer.innerHTML=cells.map(c=>{const x=Math.sqrt(3)*34*(c.q+c.r/2),y=51*c.r-(level-1)*12;return `${level>1?`<polygon class="hex-side preview-side" points="${hexPoints(x,y+7,33)}" fill="#59635f" stroke="#344743" stroke-width="1.15"/>`:''}<polygon class="${cand.valid?'preview-valid':'preview-invalid'}" points="${hexPoints(x,y,34)}" fill="${hexColor(c.piece)}" fill-opacity=".9"/>${pieceIcon(c.piece,x,y)}`;}).join('');
     if(cand.valid){const impact=previewImpact(state.players[state.currentPlayer],state.selectedTile,cand);$('previewText').textContent=`${cand.reason} · impact immédiat estimé ${impact>=0?'+':''}${impact} pt${Math.abs(impact)>1?'s':''}`;}
     else $('previewText').textContent=cand.reason;
     $('previewText').style.color=cand.valid?'#3b7650':'#a44f3f';
   }else if(state.phase==='athenaPlace'&&state.pendingReward){
     const {tops}=getTopMap(state.players[state.currentPlayer].city),top=tops.get(key(anchor.q,anchor.r));const valid=!top||!top.mini;
     const level=top?top.level+1:1;const x=Math.sqrt(3)*34*(anchor.q+anchor.r/2),y=51*anchor.r-(level-1)*12;
-    layer.innerHTML=`<polygon class="hex-side preview-side" points="${hexPoints(x,y+9,33)}" fill="#59635f" stroke="#344743" stroke-width="1.5"/><polygon class="${valid?'preview-valid':'preview-invalid'}" points="${hexPoints(x,y,34)}"/>`;
+    layer.innerHTML=`${level>1?`<polygon class="hex-side preview-side" points="${hexPoints(x,y+7,33)}" fill="#59635f" stroke="#344743" stroke-width="1.15"/>`:''}<polygon class="${valid?'preview-valid':'preview-invalid'}" points="${hexPoints(x,y,34)}"/>`;
     $('previewText').textContent=valid?`Mini-tuile · niveau ${level}`:'Une mini-tuile ne peut pas recouvrir une autre mini-tuile.';$('previewText').style.color=valid?'#3b7650':'#a44f3f';
   }else{$('previewText').textContent='';}
 }
