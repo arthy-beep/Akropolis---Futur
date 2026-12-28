@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#183f4b">
+<meta name="description" content="Prototype jouable de construction de cité inspiré du jeu Acropolis, avec variantes et module Athena.">
+<title>Acropole — Cité des Architectes</title>
+<!--
+  DÉPLOIEMENT GITHUB PAGES
+  1. Enregistrer ce fichier sous le nom index.html à la racine du dépôt GitHub.
+  2. Ouvrir Settings > Pages dans le dépôt.
+  3. Dans Build and deployment, choisir Deploy from a branch, puis main / (root).
+  4. Enregistrer. GitHub Pages publiera le jeu à l'URL indiquée dans Settings > Pages.
+
+  NOTE DE FIDÉLITÉ : prototype autonome inspiré des mécaniques d'Acropolis.
+  Les règles de pose et de score sont modélisées à partir des livrets publics.
+  Le catalogue exact des 18 cartes Athena et la composition exacte de chaque tuile
+  ne sont pas reproduits intégralement : ces éléments sont isolés dans GAME_DATA.
+  Les visuels SVG sont originaux et ne reprennent pas les illustrations du jeu.
+-->
+<style>
+:root{
+  --sea:#183f4b;--sea2:#245866;--sea3:#397888;--foam:#eaf1ed;
+  --marble:#f5f0e5;--marble2:#e8dfce;--stone:#b9ad98;--ink:#293b3b;
+  --gold:#bd9650;--gold2:#e1c582;--rust:#a9573e;--shadow:0 12px 30px rgba(21,46,48,.13);
+  --house:#4d8cad;--market:#d5a832;--barracks:#b85f50;--temple:#8874aa;--garden:#6f9c68;--quarry:#8d9695;
+}
+*{box-sizing:border-box}
+html{background:#dfe7df;min-height:100%}
+body{margin:0;color:var(--ink);font-family:Georgia,"Times New Roman",serif;background:
+  radial-gradient(ellipse at 12% 2%,rgba(255,255,255,.86),transparent 40%),
+  linear-gradient(135deg,#e8eee7,#d6e0d9 55%,#e7e0d2);min-height:100vh}
+button,input,select{font:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.42;cursor:not-allowed}
+.topbar{height:68px;background:linear-gradient(90deg,#153b47,#245969);color:#f6f0df;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(14px,3vw,34px);box-shadow:0 4px 18px rgba(13,42,49,.24);border-bottom:2px solid #c09b5d}
+.brand{display:flex;align-items:center;gap:12px;letter-spacing:.11em;text-transform:uppercase;font-size:15px;font-weight:bold}
+.brand-mark{width:37px;height:37px;border:1px solid #d5bb82;display:grid;place-items:center;transform:rotate(45deg);border-radius:8px;color:#e5ca8d;font-size:23px}
+.brand-mark span{transform:rotate(-45deg)}
+.top-meta{font-size:12px;letter-spacing:.12em;color:#d9d6c7;text-transform:uppercase}
+main{max-width:1450px;margin:0 auto;padding:24px clamp(12px,2.4vw,32px) 50px}
+.panel{background:rgba(250,248,241,.91);border:1px solid rgba(164,148,115,.45);border-radius:16px;box-shadow:var(--shadow)}
+.eyebrow{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#9a7740;font-weight:bold}
+h1,h2,h3,p{margin-top:0}
+h1{font-size:clamp(28px,4vw,45px);line-height:1.04;color:var(--sea);font-weight:normal;margin-bottom:12px}
+h2{font-size:22px;font-weight:normal;color:var(--sea);margin-bottom:14px}
+h3{font-size:16px;color:var(--sea);margin-bottom:9px}
+.lead{font-size:16px;line-height:1.55;max-width:760px;color:#536261}
+.config-wrap{max-width:1000px;margin:18px auto}
+.config-head{padding:32px 34px 22px;position:relative;overflow:hidden}
+.config-head:after{content:"✧";position:absolute;right:50px;top:7px;font-size:140px;color:rgba(188,151,78,.12);pointer-events:none}
+.config-body{padding:26px 34px 32px}
+.config-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.field{margin-bottom:18px}
+.field label,.field-label{display:block;font-size:13px;font-weight:bold;letter-spacing:.03em;margin-bottom:7px;color:#4b5a56}
+input[type=text],input[type=number],select{width:100%;border:1px solid #c9c0ad;background:#fffdf7;border-radius:8px;padding:10px 12px;color:var(--ink);min-height:41px}
+input:focus,select:focus,button:focus-visible{outline:3px solid rgba(57,120,136,.25);outline-offset:2px}
+.seat-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seat{border:1px solid #dbd3c4;background:#f8f5ed;border-radius:10px;padding:11px;display:grid;grid-template-columns:1fr 116px;gap:8px;align-items:center}
+.seat small{display:block;color:#8a877d;font-size:10px;text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px}
+.seat input{min-width:0;border:0;border-bottom:1px solid #d4cbb9;background:transparent;padding:5px 2px;font-weight:bold}
+.seat select{min-height:34px;padding:5px 7px;font-size:12px}
+.variant-box{border:1px solid #ddd4c2;border-radius:11px;padding:13px;background:rgba(255,255,255,.4)}
+.variant-list{display:grid;grid-template-columns:1fr;gap:8px}
+.checkrow{display:flex;align-items:flex-start;gap:9px;font-size:13px;line-height:1.35;color:#4d5a55}
+.checkrow input{margin-top:2px;accent-color:var(--sea3);width:15px;height:15px;flex:none}
+.official-tag,.optional-tag{font-family:Arial,sans-serif;font-size:9px;letter-spacing:.08em;text-transform:uppercase;border-radius:10px;padding:3px 6px;margin-left:4px;white-space:nowrap;vertical-align:1px}
+.official-tag{background:#e5eee7;color:#416d55}.optional-tag{background:#f2e7d2;color:#8b6834}
+.athena-switch{display:flex;align-items:center;justify-content:space-between;gap:15px;border:1px solid #d7c7a6;background:linear-gradient(120deg,#f8f0db,#f5f3e7);border-radius:11px;padding:14px 15px;margin-top:16px}
+.athena-switch strong{display:block;color:#75582a;margin-bottom:4px}.athena-switch small{color:#70695a;line-height:1.4;display:block;max-width:570px}
+.switch{position:relative;width:49px;height:27px;flex:none}.switch input{opacity:0;width:0;height:0}.slider{position:absolute;inset:0;background:#b9b6aa;border-radius:30px;transition:.2s}.slider:before{content:"";position:absolute;width:19px;height:19px;left:4px;top:4px;background:white;border-radius:50%;transition:.2s;box-shadow:0 2px 4px #0002}.switch input:checked+.slider{background:#a77d38}.switch input:checked+.slider:before{transform:translateX(22px)}
+.note{font-size:12px;line-height:1.5;color:#77766d;margin:13px 0 0}
+.reserve-display{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;margin-top:8px;background:#f0ede4;border:1px solid #ded5c4;border-radius:9px;font:11px Arial,sans-serif;color:#66736c}.deck-stack{position:relative;width:45px;height:31px;flex:none}.deck-stack i{position:absolute;width:27px;height:23px;background:#e6dfd0;border:1px solid #9c927e;clip-path:polygon(25% 0,75% 0,100% 25%,100% 75%,75% 100%,25% 100%,0 75%,0 25%);left:9px;top:3px;box-shadow:0 2px 2px #0002}.deck-stack i:nth-child(1){transform:translateY(-5px)}.deck-stack i:nth-child(2){transform:translateY(-2px)}.deck-stack i:nth-child(3){background:#d7cba9}.player-pawn{display:inline-grid;place-items:center;width:25px;height:25px;border-radius:50%;background:var(--pawn);color:#fff;font-size:13px;border:2px solid #fff9e9;box-shadow:0 1px 3px #0003;flex:none}.player-label{display:flex;align-items:center;gap:7px}
+.btn{border:0;border-radius:8px;padding:11px 16px;font-weight:bold;letter-spacing:.02em;transition:transform .15s,filter .15s;box-shadow:0 3px 8px rgba(19,53,60,.13)}
+.btn:hover:not(:disabled){filter:brightness(1.05);transform:translateY(-1px)}
+.btn-primary{background:linear-gradient(135deg,#245e6d,#173f4c);color:#fff7e7}
+.btn-gold{background:linear-gradient(135deg,#d2b16d,#ad8241);color:#fffdf5}
+.btn-light{background:#eee8da;color:#435652;border:1px solid #d1c6b0;box-shadow:none}
+.btn-danger{background:#f1e2dc;color:#914c3a;border:1px solid #dbb9ad;box-shadow:none}
+.btn-small{padding:7px 10px;font-size:12px}
+.actions-row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.config-start{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-top:24px;padding-top:20px;border-top:1px solid #e1dacb}
+#resumeBox{display:none;margin:0 auto 15px;max-width:1000px;padding:13px 18px;align-items:center;justify-content:space-between;gap:12px}
+/* Game screen */
+#gameScreen{display:none}
+.game-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:2px 0 18px}
+.game-title h1{font-size:30px;margin:4px 0}.game-title p{margin:0;color:#64716a;font-size:13px}
+.game-actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.game-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:16px;align-items:start}
+.board-panel{padding:14px 16px 16px;min-width:0}
+.board-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.turn-pill{background:#e8efeb;border:1px solid #c8d8cf;color:#335d4d;padding:7px 11px;border-radius:30px;font:12px Arial,sans-serif;font-weight:bold;white-space:nowrap}
+.board-wrap{position:relative;background:radial-gradient(ellipse at 50% 35%,#fbfaf4,#ece6d8 75%);border:1px solid #d7cebb;border-radius:12px;overflow:hidden;min-height:460px}
+#boardSvg{display:block;width:100%;height:clamp(420px,57vw,670px);touch-action:pan-y}
+.board-hint{min-height:27px;padding:8px 11px 0;font:12px Arial,sans-serif;color:#66736c;display:flex;justify-content:space-between;gap:10px}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font:11px Arial,sans-serif;color:#64716a;padding:10px 2px 0}
+.legend span{display:inline-flex;align-items:center;gap:5px}.dot{width:9px;height:9px;border-radius:3px;display:inline-block}
+.side-column{display:grid;gap:14px}
+.side-card{padding:15px 16px}
+.side-card h2{font-size:18px;margin-bottom:11px}
+.players{display:grid;gap:8px}
+.player-card{border:1px solid #ded7c9;background:#fffdf8;border-radius:10px;padding:10px 11px;position:relative}
+.player-card.active{border:2px solid var(--gold);background:#fcf7e9;box-shadow:0 3px 9px rgba(152,117,51,.1)}
+.player-card-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.player-name{font-weight:bold;font-size:14px}.player-sub{font:10px Arial,sans-serif;color:#8c8a7f;text-transform:uppercase;letter-spacing:.08em}
+.player-stats{display:flex;gap:12px;font:11px Arial,sans-serif;color:#65716d;margin-top:6px}
+.stone-count{color:#73614b;font-weight:bold}
+.market-list{display:grid;gap:7px;max-height:430px;overflow:auto;padding-right:2px}
+.market-tile{border:1px solid #d5ccba;background:#fffdf8;border-radius:9px;padding:7px;display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:8px;text-align:left;color:var(--ink);width:100%;transition:.14s}
+.market-tile:hover:not(:disabled){border-color:#b18c4d;background:#fbf4e3}.market-tile.selected{border:2px solid #b58b46;background:#fcf5e5}
+.market-cost{background:#eee8dc;border-radius:50%;width:25px;height:25px;display:grid;place-items:center;font:bold 12px Arial,sans-serif;color:#7a684b}
+.tile-mini{display:flex;align-items:center;justify-content:center;height:42px;gap:0;min-width:0}
+.mini-cell{width:31px;height:34px;margin-left:-4px;clip-path:polygon(25% 0,75% 0,100% 25%,100% 75%,75% 100%,25% 100%,0 75%,0 25%);display:grid;place-items:center;border:1px solid rgba(255,255,255,.65);color:#fff;text-shadow:0 1px 2px #0005;font:12px Georgia,serif;box-shadow:0 2px 3px #0002}
+.market-info{font:10px Arial,sans-serif;color:#8c887c;white-space:nowrap}
+.selection-box{border:1px dashed #c9b88e;background:#fbf6e8;border-radius:10px;padding:11px;margin-top:10px}
+.selection-title{font-size:13px;font-weight:bold;color:#6b542d;margin-bottom:4px}.selection-hint{font:11px Arial,sans-serif;color:#777161;line-height:1.45}
+.rotate-row{display:flex;gap:6px;margin-top:8px}.rotate-row .btn{flex:1}
+.log-list{display:grid;gap:6px;max-height:185px;overflow:auto;font:11px/1.35 Arial,sans-serif;color:#6e756e}
+.log-item{padding-left:9px;border-left:2px solid #d9c99e}.log-item strong{color:#425a55}
+.missions{display:grid;gap:8px}
+.mission{border:1px solid #dcd2bf;background:#fffdf7;border-radius:9px;padding:9px}.mission.done{background:#eef3eb;border-color:#b6c8b3}
+.mission-head{display:flex;justify-content:space-between;gap:6px;font-size:12px;font-weight:bold;color:#5a523f}.mission p{font:10px/1.4 Arial,sans-serif;color:#77756b;margin:5px 0 0}
+.mission-status{font:9px Arial,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#9b793c}
+.athena-prompt{border:1px solid #c6a463;background:linear-gradient(135deg,#fbf2da,#f7f5e9);border-radius:11px;padding:12px;margin-bottom:12px}
+.athena-prompt h3{margin:0 0 5px;color:#785b2e}.athena-prompt p{font:12px/1.4 Arial,sans-serif;color:#6c6352;margin:0 0 9px}
+.reward-options{display:grid;grid-template-columns:1fr 1fr;gap:7px}.reward-option{background:#fffaf0;border:1px solid #d7c7a5;border-radius:8px;padding:8px 6px;font:11px Arial,sans-serif;color:#625640;text-align:center}.reward-option:hover{border-color:#a47b37;background:#fbf0d7}
+/* SVG and score */
+#cityLayer,#hoverLayer{pointer-events:none}.hex{stroke:#fffaf0;stroke-width:2.1;stroke-linejoin:round;filter:drop-shadow(0 3px 2px rgba(29,48,48,.17))}
+.anchor-hex{fill:rgba(255,255,255,.015);stroke:rgba(42,82,84,.05);stroke-width:1;cursor:pointer}
+.anchor-hex:hover{fill:rgba(229,190,103,.12);stroke:rgba(160,121,54,.36)}
+.cell-label{font:9px Arial,sans-serif;font-weight:bold;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:rgba(27,45,43,.35);stroke-width:2px;stroke-linejoin:round}
+.height-badge{font:9px Arial,sans-serif;font-weight:bold;fill:#fff;text-anchor:middle}
+.preview-valid{fill:rgba(95,154,106,.43);stroke:#427d52;stroke-width:2.2;stroke-dasharray:5 3}
+.preview-invalid{fill:rgba(183,83,65,.35);stroke:#a74c3d;stroke-width:2.2;stroke-dasharray:5 3}
+.score-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:16px}
+.score-card{padding:15px}.score-card h3{display:flex;justify-content:space-between;border-bottom:1px solid #e1d8c8;padding-bottom:8px}
+.score-total{font-size:30px;color:var(--sea);font-weight:bold}.score-line{display:flex;justify-content:space-between;gap:9px;font:12px Arial,sans-serif;padding:5px 0;color:#64716a;border-bottom:1px dotted #e6dfd1}.score-line strong{color:#40554e}
+.winner-banner{padding:20px;text-align:center;background:linear-gradient(120deg,#f8f0da,#fffdf4);border:1px solid #d2b779;border-radius:13px;margin:18px 0}.winner-banner .winner{font-size:26px;color:#74572a}
+.footer-note{font:11px/1.5 Arial,sans-serif;color:#818076;margin:20px auto 0;max-width:1100px;text-align:center}
+.toast{position:fixed;bottom:18px;left:50%;transform:translate(-50%,20px);background:#193f49;color:#fff7e8;border:1px solid #d1b16e;border-radius:9px;padding:10px 15px;font:12px Arial,sans-serif;box-shadow:0 8px 20px #0003;opacity:0;pointer-events:none;transition:.2s;z-index:20;max-width:min(90vw,600px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.modal-backdrop{position:fixed;inset:0;background:#142f34a6;display:none;align-items:center;justify-content:center;padding:18px;z-index:30}
+.modal{background:#fbf8ef;border:1px solid #c5aa70;border-radius:14px;max-width:520px;width:100%;padding:22px;box-shadow:0 20px 60px #102e35a6}
+.modal p{color:#67716a;line-height:1.5;font-size:14px}
+@media(max-width:980px){.game-layout{grid-template-columns:1fr}.side-column{grid-template-columns:1fr 1fr}.market-card{grid-column:span 2}.market-list{grid-template-columns:1fr 1fr;max-height:260px}}
+@media(max-width:650px){#athenaCustomFields{grid-template-columns:1fr!important}main{padding:14px 10px 35px}.topbar{height:58px}.top-meta{display:none}.config-head{padding:25px 20px 14px}.config-body{padding:19px 17px 22px}.config-grid{grid-template-columns:1fr}.seat-list{grid-template-columns:1fr}.seat{grid-template-columns:1fr 112px}.config-start{align-items:flex-start;flex-direction:column}.game-head{display:block}.game-actions{justify-content:flex-start;margin-top:12px}.game-title h1{font-size:25px}.board-panel{padding:10px}.board-wrap{min-height:390px}#boardSvg{height:420px}.side-column{grid-template-columns:1fr}.market-card{grid-column:auto}.market-list{grid-template-columns:1fr 1fr;max-height:310px}.market-tile{grid-template-columns:24px 1fr;gap:5px;padding:5px}.market-info{display:none}.tile-mini{height:37px}.mini-cell{width:27px;height:30px}.board-top{align-items:flex-start;flex-direction:column}.board-hint{display:block}.board-hint span{display:block;margin-bottom:4px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="brand-mark"><span>⌂</span></div><span>Acropole <span style="color:#d8b874">·</span> Cité des Architectes</span></div>
+  <div class="top-meta">Méditerranée · Âge des cités</div>
+</header>
+<main>
+  <section id="configScreen">
+    <div id="resumeBox" class="panel">
+      <div><strong>Une partie locale est sauvegardée.</strong><div class="note" style="margin:3px 0 0">Reprenez là où vous vous êtes arrêté.</div></div>
+      <div class="actions-row"><button class="btn btn-primary btn-small" id="resumeBtn">Reprendre</button><button class="btn btn-light btn-small" id="discardSaveBtn">Ignorer</button></div>
+    </div>
+    <div class="config-wrap">
+      <section class="panel config-head">
+        <div class="eyebrow">Préparer une nouvelle cité</div>
+        <h1>Élevez votre<br>propre Acropole.</h1>
+        <p class="lead">Choisissez vos architectes, les défis de construction et, si vous le souhaitez, les faveurs d’Athéna. Le chantier, les pierres et le calcul des points sont ensuite gérés dans cette page.</p>
+      </section>
+      <section class="panel config-body">
+        <div class="config-grid">
+          <div>
+            <div class="field">
+              <label for="playerCount">Nombre d’architectes</label>
+              <select id="playerCount"><option value="2">2 joueurs</option><option value="3">3 joueurs</option><option value="4" selected>4 joueurs</option></select>
+            </div>
+            <div class="field">
+              <span class="field-label">Participants</span>
+              <div id="seatList" class="seat-list"></div>
+              <p class="note">Chaque siège peut être contrôlé par une personne ou par une IA locale simple.</p>
+            </div>
+          </div>
+          <div>
+            <div class="field">
+              <span class="field-label">Défis officiels de difficulté <span class="official-tag">Variante du livret</span></span>
+              <div class="variant-box">
+                <div class="variant-list">
+                  <label class="checkrow"><input type="checkbox" id="vHouse"> <span><b>Habitations</b> — doubler leur score si le groupe vaut au moins 10.</span></label>
+                  <label class="checkrow"><input type="checkbox" id="vMarket"> <span><b>Marchés</b> — doubler les marchés adjacents à une place Marché.</span></label>
+                  <label class="checkrow"><input type="checkbox" id="vBarracks"> <span><b>Caserne</b> — doubler une caserne ayant 3 ou 4 côtés libres.</span></label>
+                  <label class="checkrow"><input type="checkbox" id="vTemple"> <span><b>Temples</b> — doubler les temples construits en hauteur.</span></label>
+                  <label class="checkrow"><input type="checkbox" id="vGarden"> <span><b>Jardins</b> — doubler les jardins bordant un lac fermé.</span></label>
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <span class="field-label">Durée</span>
+              <div class="variant-box">
+                <label class="checkrow"><input type="checkbox" id="quickMode"> <span><b>Partie courte</b> <span class="optional-tag">Règle maison</span><br><span style="color:#858174">Utilise 6 piles au lieu de 11. Ce raccourci n’est pas une variante officielle.</span></span></label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="athena-switch">
+          <div><strong>Extension Athena</strong><small>Active des cartes Construction, des mini-tuiles gratuites et les quatre éléments de la statue. Le module du prototype utilise un échantillon de missions paramétrables, pas les 18 cartes officielles complètes.</small></div>
+          <label class="switch" aria-label="Activer l’extension Athena"><input type="checkbox" id="athenaToggle"><span class="slider"></span></label>
+        </div>
+        <div class="variant-box" id="athenaCustomBox" style="display:none;margin-top:10px">
+          <label class="checkrow"><input type="checkbox" id="athenaCustom"> <span><b>Règles personnalisables</b> <span class="optional-tag">Option</span><br><span style="color:#858174">Ajustez les seuils des missions simplifiées du prototype.</span></span></label>
+          <div id="athenaCustomFields" style="display:none;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px">
+            <div class="field" style="margin:0"><label for="athenaVillaThreshold">Villa · constructions en hauteur</label><input id="athenaVillaThreshold" type="number" min="1" max="12" value="4"></div>
+            <div class="field" style="margin:0"><label for="athenaWatchThreshold">Tour · cases en hauteur</label><input id="athenaWatchThreshold" type="number" min="1" max="12" value="2"></div>
+            <div class="field" style="margin:0"><label for="athenaLuxuryLevel">Luxe · niveau minimal</label><input id="athenaLuxuryLevel" type="number" min="2" max="8" value="3"></div>
+          </div>
+        </div>
+        <div class="config-start">
+          <p class="note" style="max-width:620px;margin:0">Les règles de base modélisées sont celles du livret. La répartition exacte du matériel de chaque tuile et une partie des détails des mini-tuiles Athena sont simplifiés pour ce prototype ; les tables correspondantes sont regroupées dans <code>GAME_DATA</code>.</p>
+          <button class="btn btn-primary" id="startBtn">Commencer la partie&nbsp; →</button>
+        </div>
+      </section>
+    </div>
+    <p class="footer-note">Prototype indépendant à usage ludique · Graphismes vectoriels originaux · Sans compte ni service externe</p>
+  </section>
+
+  <section id="gameScreen">
+    <div class="game-head">
+      <div class="game-title"><div class="eyebrow">La cité prend forme</div><h1>Chantier d’Acropole</h1><p id="gameSubline">Construisez, empilez, multipliez.</p></div>
+      <div class="game-actions">
+        <button class="btn btn-light btn-small" id="undoBtn">↶ Annuler le tour</button>
+        <button class="btn btn-light btn-small" id="exportBtn">Exporter JSON</button>
+        <button class="btn btn-light btn-small" id="importBtn">Importer JSON</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+        <button class="btn btn-danger btn-small" id="resetBtn">Réinitialiser</button>
+      </div>
+    </div>
+    <div class="game-layout">
+      <section class="panel board-panel">
+        <div class="board-top"><div><div class="eyebrow">Cité de l’architecte actif</div><h2 id="boardPlayerName" style="margin:3px 0 0">Votre cité</h2></div><div class="turn-pill" id="turnPill">Tour 1 · Joueur 1</div></div>
+        <div id="boardWrap" class="board-wrap"><svg id="boardSvg" role="img" aria-label="Plateau hexagonal de la cité"></svg></div>
+        <div class="board-hint"><span id="placementHint">Sélectionnez une tuile dans le chantier.</span><span id="previewText"></span></div>
+        <div class="legend">
+          <span><i class="dot" style="background:var(--house)"></i> Habitations</span><span><i class="dot" style="background:var(--market)"></i> Marchés</span><span><i class="dot" style="background:var(--barracks)"></i> Casernes</span><span><i class="dot" style="background:var(--temple)"></i> Temples</span><span><i class="dot" style="background:var(--garden)"></i> Jardins</span><span><i class="dot" style="background:var(--quarry)"></i> Carrières</span>
+        </div>
+      </section>
+      <aside class="side-column">
+        <section class="panel side-card">
+          <h2>Architectes & pierres</h2><div id="playersPanel" class="players"></div>
+          <div class="note" style="margin-top:9px">Réserve commune : <b id="reserveCount">—</b> pierres</div>
+        </section>
+        <section class="panel side-card market-card">
+          <h2>Le chantier <span class="eyebrow" id="marketCount" style="float:right;margin-top:6px">— tuiles</span></h2>
+          <div id="marketList" class="market-list"></div>
+          <div id="reserveDisplay" class="reserve-display"></div>
+          <div id="selectionBox" class="selection-box">
+            <div id="selectionStandard">
+              <div class="selection-title" id="selectionTitle">À vous de choisir</div>
+              <div class="selection-hint" id="selectionHint">Choisissez une tuile. Chaque emplacement avant elle coûte une pierre.</div>
+              <div class="rotate-row" id="rotateControls" style="display:none"><button class="btn btn-light btn-small" id="rotateLeft">↶ Rotation</button><button class="btn btn-light btn-small" id="rotateRight">Rotation ↷</button><button class="btn btn-danger btn-small" id="cancelPlacement">Annuler</button></div>
+            </div>
+            <div id="athenaPrompt" style="display:none"></div>
+          </div>
+        </section>
+        <section class="panel side-card" id="athenaPanel" style="display:none">
+          <h2>Faveurs d’Athéna</h2><div id="missionList" class="missions"></div>
+        </section>
+        <section class="panel side-card">
+          <h2>Chronique du chantier</h2><div id="logList" class="log-list"></div>
+        </section>
+      </aside>
+    </div>
+    <div id="scoreArea"></div>
+    <p class="footer-note">Survolez ou touchez une case pour prévisualiser une pose. Une case de niveau supérieur doit reposer sur trois cases visibles de même hauteur provenant d’au moins deux tuiles. Le plateau et les actions sont sauvegardés automatiquement dans ce navigateur.</p>
+  </section>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="modalBackdrop" class="modal-backdrop"><div class="modal"><div class="eyebrow">Confirmer l’action</div><h2 id="modalTitle">Réinitialiser ?</h2><p id="modalText">Cette action est irréversible.</p><div class="actions-row" style="justify-content:flex-end"><button class="btn btn-light" id="modalCancel">Annuler</button><button class="btn btn-danger" id="modalConfirm">Confirmer</button></div></div></div>
+<script>
+'use strict';
+
+/*
+ * GAME_DATA : tables centralisées pour faciliter l'ajustement des règles.
+ * Les cinq contraintes de quartier et le calcul de score suivent le livret de base.
+ * La génération de tuiles (1 carrière + 1 place + 1 quartier par tuile) est une
+ * simplification de prototype, pas la répartition matérielle exacte de l'édition.
+ * Athena : missions représentatives configurables ; le jeu commercial contient
+ * 18 cartes Construction et des mini-tuiles spécifiques plus variées.
+ */
+const GAME_DATA = {
+  districts: {
+    house:{label:'Habitations',short:'Hab.',color:'#4d8cad',stars:1,icon:'⌂'},
+    market:{label:'Marchés',short:'Marché',color:'#d5a832',stars:2,icon:'▤'},
+    barracks:{label:'Casernes',short:'Caserne',color:'#b85f50',stars:2,icon:'⬟'},
+    temple:{label:'Temples',short:'Temple',color:'#8874aa',stars:2,icon:'Π'},
+    garden:{label:'Jardins',short:'Jardin',color:'#6f9c68',stars:3,icon:'♣'}
+  },
+  tileComposition:['quarry','plaza','district'],
+  startTile:[
+    {offset:{q:0,r:0},piece:{kind:'quarry'}},
+    {offset:{q:1,r:0},piece:{kind:'plaza',district:'house',stars:1}},
+    {offset:{q:0,r:1},piece:{kind:'quarry'}}
+  ],
+  variants:{
+    house:{label:'Habitations',rule:'Groupe de valeur ≥ 10 : points doublés.'},
+    market:{label:'Marchés',rule:'Marché adjacent à une place Marché : points doublés.'},
+    barracks:{label:'Casernes',rule:'3 ou 4 côtés libres : points doublés.'},
+    temple:{label:'Temples',rule:'Temple construit au niveau 2 ou plus : points doublés.'},
+    garden:{label:'Jardins',rule:'Jardin voisin d’un lac fermé : points doublés.'}
+  },
+  // Missions Athena représentatives ; ajuster ici les critères et les gains.
+  athenaMissions:[
+    {id:'agora',title:'Agora',description:'Posséder au moins un quartier de chacune des cinq familles.',part:'Tête',test:'agora'},
+    {id:'pantheon',title:'Panthéon',description:'Former un motif de trois places autour d’un même quartier.',part:'Torse',test:'pantheon'},
+    {id:'villa',title:'Villa',description:'Avoir au moins quatre constructions visibles au niveau 2 ou plus.',part:'Jambes',test:'villa'},
+    {id:'luxury',title:'Produits de luxe',description:'Posséder au moins un quartier au niveau 3 ou plus.',part:'Socle',test:'luxury'},
+    {id:'watch',title:'Tour de garde',description:'Avoir deux constructions visibles au niveau 2 ou plus.',part:'Torse',test:'watch'},
+    {id:'oasis',title:'Oasis',description:'Entourer complètement une case vide (lac).',part:'Socle',test:'oasis'}
+  ],
+  athenaRewardKinds:['plaza','district','double','quarry'],
+  initialStones:[1,2,3,4],
+  totalStoneSupply:40,
+  stacks:11
+};
+
+const DIRS=[{q:1,r:0},{q:1,r:-1},{q:0,r:-1},{q:-1,r:0},{q:-1,r:1},{q:0,r:1}];
+const SHAPE=[{q:0,r:0},{q:1,r:0},{q:0,r:1}];
+const $=id=>document.getElementById(id);
+let state=null,aiTimer=null,toastTimer=null,modalAction=null;
+
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function key(q,r){return `${q},${r}`;}
+function parseKey(k){const [q,r]=k.split(',').map(Number);return {q,r};}
+function rotateAxial(p,n=1){let a={q:p.q,r:p.r};for(let i=0;i<n;i++)a={q:-a.r,r:a.q+a.r};return a;}
+function rotateOffset(p,n){return rotateAxial(p,n%6);}
+function shuffle(a){const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
+function randomItem(a){return a[Math.floor(Math.random()*a.length)];}
+function pieceDistricts(piece){return piece.kind==='double'?(piece.districts||[]):piece.district?[piece.district]:[];}
+function pieceLabel(piece){if(piece.kind==='quarry')return 'Carrière';if(piece.kind==='plaza')return `Place ${GAME_DATA.districts[piece.district].label}`;if(piece.kind==='double')return `Double quartier`;if(piece.kind==='district')return GAME_DATA.districts[piece.district].label;return 'Mini-tuile';}
+function hexColor(piece){if(piece.kind==='quarry')return '#8d9695';if(piece.kind==='plaza')return GAME_DATA.districts[piece.district].color;if(piece.kind==='double')return GAME_DATA.districts[piece.districts[0]].color;if(piece.kind==='district')return GAME_DATA.districts[piece.district].color;return '#8d9695';}
+function makeCityTile(id){
+  const d=randomItem(Object.keys(GAME_DATA.districts));
+  const p=randomItem(Object.keys(GAME_DATA.districts));
+  const cells=[
+    {offset:{q:0,r:0},piece:{kind:'quarry'}},
+    {offset:{q:1,r:0},piece:{kind:'district',district:d}},
+    {offset:{q:0,r:1},piece:{kind:'plaza',district:p,stars:GAME_DATA.districts[p].stars}}
+  ];
+  const order=shuffle([0,1,2]);
+  return {id,cells:order.map(i=>cells[i]),mini:false};
+}
+function makeAthenaMissions(){return shuffle(GAME_DATA.athenaMissions).slice(0,4).map((m,i)=>({...clone(m),part:['Tête','Torse','Jambes','Socle'][i],rewards:shuffle(GAME_DATA.athenaRewardKinds).map((kind,j)=>makeReward(kind,`${m.id}-${j}`)),validated:false}));}
+function makeReward(kind,id){
+  if(kind==='plaza'){const d=randomItem(Object.keys(GAME_DATA.districts));return {id,kind:'plaza',district:d,stars:1,label:`Place ${GAME_DATA.districts[d].label}`};}
+  if(kind==='district'){const d=randomItem(Object.keys(GAME_DATA.districts));return {id,kind:'district',district:d,label:`Quartier ${GAME_DATA.districts[d].label}`};}
+  if(kind==='double'){const d=shuffle(Object.keys(GAME_DATA.districts)).slice(0,2);return {id,kind:'double',districts:d,label:`Double quartier ${GAME_DATA.districts[d[0]].short} / ${GAME_DATA.districts[d[1]].short}`};}
+  return {id,kind:'quarry',label:'Mini-carrière'};
+}
+function newPlayer(name,type,index){
+  const start={id:`start-${index}`,level:1,mini:false,cells:clone(GAME_DATA.startTile).map(c=>({q:c.offset.q,r:c.offset.r,piece:c.piece}))};
+  return {name,type,stones:GAME_DATA.initialStones[index]||1,city:[start],completedMissions:[],statueParts:[]};
+}
+function getTopMap(city){
+  const stacks=new Map();
+  for(const tile of city){for(const c of tile.cells){const k=key(c.q,c.r);if(!stacks.has(k))stacks.set(k,[]);stacks.get(k).push({tileId:tile.id,level:tile.level,piece:c.piece,mini:!!tile.mini});}}
+  const tops=new Map();for(const [k,a] of stacks){a.sort((x,y)=>x.level-y.level);tops.set(k,a[a.length-1]);}
+  return {stacks,tops};
+}
+function getCityBounds(city){
+  const pts=[];for(const t of city)for(const c of t.cells)pts.push(c);
+  if(!pts.length)return {minQ:-2,maxQ:2,minR:-2,maxR:2};
+  return {minQ:Math.min(...pts.map(p=>p.q)),maxQ:Math.max(...pts.map(p=>p.q)),minR:Math.min(...pts.map(p=>p.r)),maxR:Math.max(...pts.map(p=>p.r))};
+}
+function getFootprint(tile,anchor,rotation){return tile.cells.map(c=>{const off=rotateOffset(c.offset,rotation);return {q:anchor.q+off.q,r:anchor.r+off.r,piece:c.piece};});}
+function evaluatePlacement(city,tile,anchor,rotation){
+  const {tops,stacks}=getTopMap(city),cells=getFootprint(tile,anchor,rotation),positions=cells.map(c=>key(c.q,c.r));
+  const unique=new Set(positions);if(unique.size!==3)return {valid:false,reason:'La forme de la tuile se chevauche.'};
+  const occupied=cells.map(c=>tops.get(key(c.q,c.r))||null);
+  if(occupied.every(x=>!x)){
+    const cityKeys=new Set(tops.keys());
+    let adjacent=false;
+    for(const c of cells){for(const d of DIRS){const k=key(c.q+d.q,c.r+d.r);if(cityKeys.has(k)){adjacent=true;break;}}if(adjacent)break;}
+    if(!adjacent)return {valid:false,reason:'Au sol, la tuile doit toucher votre cité.'};
+    return {valid:true,level:1,cells,covered:[],reason:'Pose au sol valide'};
+  }
+  if(occupied.some(x=>!x))return {valid:false,reason:'Une pose en hauteur doit reposer sur trois cases occupées.'};
+  const levels=occupied.map(x=>x.level);if(!levels.every(x=>x===levels[0]))return {valid:false,reason:'Les trois cases de support doivent être au même niveau.'};
+  const supports=new Set(occupied.map(x=>x.tileId));if(supports.size<2)return {valid:false,reason:'La pose doit couvrir au moins deux tuiles différentes.'};
+  const covered=occupied.map((x,i)=>({q:cells[i].q,r:cells[i].r,piece:x.piece,mini:x.mini}));
+  return {valid:true,level:levels[0]+1,cells,covered,reason:`Pose valide · niveau ${levels[0]+1}`};
+}
+function legalCandidateCount(city,tile){
+  const b=getCityBounds(city);let count=0;
+  for(let q=b.minQ-2;q<=b.maxQ+2;q++)for(let r=b.minR-2;r<=b.maxR+2;r++)for(let rot=0;rot<6;rot++)if(evaluatePlacement(city,tile,{q,r},rot).valid)count++;
+  return count;
+}
+function getCellPiece(map,q,r){const v=map.tops.get(key(q,r));return v?v.piece:null;}
+function getPieceTypesVisible(player){
+  const {tops}=getTopMap(player.city),types=new Set();
+  for(const c of tops.values())for(const d of pieceDistricts(c.piece))types.add(d);
+  return types;
+}
+function hasLake(tops){
+  const coords=[...tops.keys()].map(parseKey);if(!coords.length)return false;
+  const b={minQ:Math.min(...coords.map(x=>x.q))-1,maxQ:Math.max(...coords.map(x=>x.q))+1,minR:Math.min(...coords.map(x=>x.r))-1,maxR:Math.max(...coords.map(x=>x.r))+1};
+  for(let q=b.minQ;q<=b.maxQ;q++)for(let r=b.minR;r<=b.maxR;r++){
+    if(tops.has(key(q,r)))continue;
+    if(DIRS.every(d=>tops.has(key(q+d.q,r+d.r))))return true;
+  }
+  return false;
+}
+function missionSatisfied(player,mission){
+  const {tops}=getTopMap(player.city);const vals=[...tops.entries()].map(([k,v])=>({pos:parseKey(k),...v}));
+  if(mission.test==='agora')return [...getPieceTypesVisible(player)].length===5;
+  const rules=state?.athenaRules||{villaThreshold:4,watchThreshold:2,luxuryLevel:3};
+  if(mission.test==='villa')return vals.filter(x=>x.level>=2).length>=rules.villaThreshold;
+  if(mission.test==='luxury')return vals.some(x=>x.level>=rules.luxuryLevel&&x.piece.kind==='district');
+  if(mission.test==='watch')return vals.filter(x=>x.level>=2).length>=rules.watchThreshold;
+  if(mission.test==='oasis')return hasLake(tops);
+  if(mission.test==='pantheon'){
+    // Motif simplifié : trois places autour d'un même quartier.
+    return vals.some(center=>center.piece.kind==='district'&&DIRS.filter(d=>{const p=getCellPiece({tops},center.pos.q+d.q,center.pos.r+d.r);return p&&p.kind==='plaza';}).length>=3);
+  }
+  return false;
+}
+function createGame(cfg){
+  const n=cfg.players.length,players=cfg.players.map((p,i)=>newPlayer(p.name,p.type,i));
+  const stackCount=cfg.quick?6:GAME_DATA.stacks;
+  const stackSize=n+1;const total=stackCount*stackSize+(n+2),tiles=Array.from({length:total},(_,i)=>makeCityTile(`tile-${i+1}`));
+  const market=tiles.splice(0,n+2);const stacks=[];for(let i=0;i<stackCount;i++)stacks.push(tiles.splice(0,stackSize));
+  const missions=cfg.athena?makeAthenaMissions():[];
+  const s={
+    players,currentPlayer:0,chief:0,market,stacks,reserve:GAME_DATA.totalStoneSupply-players.reduce((a,p)=>a+p.stones,0),
+    phase:'pick',selectedTile:null,selectedIndex:null,rotation:0,variants:cfg.variants,quick:cfg.quick,athena:cfg.athena,missions,athenaRules:cfg.athenaRules||{villaThreshold:4,watchThreshold:2,luxuryLevel:3},
+    pendingRewards:[],pendingRefill:false,endAfterTurn:false,log:[],round:1,gameOver:false,scoreSummary:null,
+    undoSnapshot:null,createdAt:new Date().toISOString()
+  };
+  s.log.push({text:`La partie commence à ${n} architectes. ${cfg.athena?'Athena est activée.':'Règles de base.'}`,turn:1});
+  s.undoSnapshot=snapshotOf(s);return s;
+}
+function snapshotOf(s){const c=clone(s);delete c.undoSnapshot;return c;}
+function addLog(text){state.log.unshift({text,turn:state.round});if(state.log.length>40)state.log.length=40;}
+function showToast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2500);}
+function saveLocal(){if(!state)return;try{localStorage.setItem('acropole-prototype-save',JSON.stringify(state));}catch(e){console.warn('Sauvegarde locale impossible',e);}}
+function readLocal(){try{const raw=localStorage.getItem('acropole-prototype-save');return raw?JSON.parse(raw):null;}catch(e){return null;}}
+function enterGame(s){state=s;$('configScreen').style.display='none';$('gameScreen').style.display='block';renderAll();}
+function backToConfig(){state=null;$('gameScreen').style.display='none';$('configScreen').style.display='block';const saved=readLocal();$('resumeBox').style.display=saved&&!saved.gameOver?'flex':'none';}
+function renderAll(){if(!state)return;renderGameHeader();renderPlayers();renderMarket();renderSelection();renderBoard();renderMissions();renderLog();renderScoreArea();saveLocal();scheduleAI();}
+function renderGameHeader(){
+  const p=state.players[state.currentPlayer];$('boardPlayerName').textContent=p.name;
+  $('turnPill').textContent=state.gameOver?'Partie terminée':`Tour ${state.round} · ${p.name}`;
+  $('gameSubline').textContent=`${state.players.length} architectes · ${state.athena?'Athena activée':'Jeu de base'} · ${state.stacks.length} piles de réserve`;
+  $('reserveCount').textContent=state.reserve;$('undoBtn').disabled=!state.undoSnapshot||state.gameOver;
+  $('undoBtn').title='Restaure l’état précédant le tour en cours';
+}
+function renderPlayers(){
+  $('playersPanel').innerHTML=state.players.map((p,i)=>{
+    const active=i===state.currentPlayer&&!state.gameOver;
+    const parts=p.statueParts.length;const pawnColors=['#3f7f9b','#b45c4a','#6c8c59','#896fa4'];
+    return `<div class="player-card ${active?'active':''}"><div class="player-card-top"><span class="player-label"><i class="player-pawn" style="--pawn:${pawnColors[i%4]}">♟</i><span class="player-name">${escapeHtml(p.name)}</span></span><span class="player-sub">${p.type==='ai'?'IA locale':'Humain'}${active?' · À jouer':''}</span></div><div class="player-stats"><span class="stone-count">◆ ${p.stones} pierres</span><span>${p.city.length} tuiles</span>${state.athena?`<span>♙ ${parts}/4 statue</span>`:''}</div></div>`;
+  }).join('');
+}
+function tileThumb(tile){
+  const points=tile.cells.map(c=>{const off=c.offset;const x=20+Math.sqrt(3)*18*(off.q+off.r/2),y=17+1.5*18*off.r;return {x,y,p:c.piece};});
+  const polygons=points.map(p=>`<polygon points="${hexPoints(p.x,p.y,17)}" fill="${hexColor(p.p)}" stroke="#fff9ec" stroke-width="1.7"/>${thumbIcon(p.p,p.x,p.y)}`).join('');
+  return `<svg width="82" height="62" viewBox="0 0 82 62" aria-hidden="true">${polygons}</svg>`;
+}
+function renderMarket(){
+  $('marketCount').textContent=`${state.market.length} tuiles`;
+  $('marketList').innerHTML=state.market.map((tile,i)=>{
+    const cost=i;const p=state.players[state.currentPlayer];const can=cost<=p.stones;
+    const selected=state.selectedIndex===i;
+    return `<button class="market-tile ${selected?'selected':''}" data-market="${i}" ${state.phase!=='pick'||!can?'disabled':''} aria-label="Choisir la tuile ${i+1}, coût ${cost} pierre(s)"><span class="market-cost">${cost}</span><span class="tile-mini">${tileThumb(tile)}</span><span class="market-info">${i===0?'Sans coût':`${cost} pierre${cost>1?'s':''}`}</span></button>`;
+  }).join('')||'<div class="note">Le chantier est vide.</div>';
+  $('marketList').querySelectorAll('[data-market]').forEach(btn=>btn.addEventListener('click',()=>selectMarket(Number(btn.dataset.market))));
+  $('reserveDisplay').innerHTML=`<span><b>Réserve de pioche</b><br>${state.stacks.length} pile(s) de ${state.players.length+1} tuile(s)</span><span class="deck-stack" aria-hidden="true"><i></i><i></i><i></i></span>`;
+}
+function renderSelection(){
+  const pick=state.phase==='pick';$('selectionStandard').style.display=(state.phase==='athenaPick'||state.phase==='athenaPlace')?'none':'block';$('athenaPrompt').style.display=(state.phase==='athenaPick'||state.phase==='athenaPlace')?'block':'none';$('rotateControls').style.display=state.phase==='place'?'flex':'none';
+  if(state.phase==='pick'){$('selectionTitle').textContent='À vous de choisir';$('selectionHint').textContent=`Choisissez une tuile. Chaque tuile qui la précède coûte une pierre ; sans pierre, seule la première est accessible.`;$('placementHint').textContent='Sélectionnez une tuile dans le chantier.';}
+  else if(state.phase==='place'){$('selectionTitle').textContent='Placez votre tuile';$('selectionHint').textContent='Survolez une case puis cliquez pour poser. Faites tourner la forme si nécessaire.';$('placementHint').textContent='Choisissez l’ancrage de la tuile sur le plateau.';}
+  else if(state.phase==='athenaPick'){$('selectionTitle').textContent='Récompense d’Athéna';$('selectionHint').textContent='Choisissez une mini-tuile offerte par la carte Construction validée.';$('placementHint').textContent='Choisissez une mini-tuile dans le panneau Athena.';}
+  else if(state.phase==='athenaPlace'){$('selectionTitle').textContent='Placez la mini-tuile';$('selectionHint').textContent='Touchez une case de la cité pour ajouter votre mini-tuile gratuite.';$('placementHint').textContent='Choisissez une case pour la mini-tuile Athena.';}
+  else {$('selectionTitle').textContent='Partie terminée';$('selectionHint').textContent='Le décompte final est disponible ci-dessous.';$('placementHint').textContent='Fin de la partie.';}
+}
+function renderMissions(){
+  const panel=$('athenaPanel');panel.style.display=state.athena?'block':'none';if(!state.athena)return;
+  const p=state.players[state.currentPlayer];
+  $('missionList').innerHTML=state.missions.map(m=>{
+    const done=p.completedMissions.includes(m.id);
+    const possible=missionSatisfied(p,m);
+    return `<div class="mission ${done?'done':''}"><div class="mission-head"><span>${escapeHtml(m.title)} · ${m.part}</span><span class="mission-status">${done?'Validée':possible?'Accomplie':'À réaliser'}</span></div><p>${escapeHtml(m.description)}</p></div>`;
+  }).join('')+`<div class="note">Statue : ${p.statueParts.length}/4 éléments. Une statue complète fait passer chaque pierre conservée à 5 points au décompte final.</div>`;
+}
+function renderLog(){$('logList').innerHTML=state.log.slice(0,12).map(l=>`<div class="log-item"><strong>T${l.turn}</strong> · ${escapeHtml(l.text)}</div>`).join('');}
+function renderBoard(){
+  const p=state.players[state.currentPlayer],{tops,stacks}=getTopMap(p.city),b=getCityBounds(p.city),size=34,step=34*1.5;
+  const coords=[...tops.keys()].map(parseKey);const anchorMinQ=b.minQ-2,anchorMaxQ=b.maxQ+2,anchorMinR=b.minR-2,anchorMaxR=b.maxR+2;
+  const all=[];for(let q=anchorMinQ;q<=anchorMaxQ;q++)for(let r=anchorMinR;r<=anchorMaxR;r++)all.push({q,r});
+  const xy=pt=>({x:Math.sqrt(3)*size*(pt.q+pt.r/2),y:step*pt.r});
+  const points=all.map(xy);const occupiedPoints=[...tops.keys()].map(parseKey).map(xy);
+  const minX=Math.min(...points.map(x=>x.x))-size*1.35,maxX=Math.max(...points.map(x=>x.x))+size*1.35;
+  const minY=Math.min(...points.map(x=>x.y))-size*1.35,maxY=Math.max(...points.map(x=>x.y))+size*1.35;
+  const vb=`${minX} ${minY} ${maxX-minX} ${maxY-minY}`;
+  const anchors=all.map(c=>{const pt=xy(c);return `<polygon class="anchor-hex" data-cell="${c.q},${c.r}" points="${hexPoints(pt.x,pt.y,size)}"/>`;}).join('');
+  let cells='';
+  for(const [k,arr] of stacks){const pos=parseKey(k),base=xy(pos);arr.sort((a,b)=>a.level-b.level);for(let i=0;i<arr.length;i++){
+      const item=arr[i],isTop=i===arr.length-1,yy=base.y-(item.level-1)*10;
+      if(!isTop){cells+=`<polygon points="${hexPoints(base.x,yy+4,size*.96)}" fill="#7e8984" opacity=".55" stroke="#fff8e9" stroke-width="1"/>`;continue;}
+      cells+=`<polygon class="hex" points="${hexPoints(base.x,yy,size)}" fill="${hexColor(item.piece)}"/>${pieceIcon(item.piece,base.x,yy)}${item.level>1?`<circle cx="${base.x+22}" cy="${yy-21}" r="10" fill="#203f48" stroke="#f5e5bd" stroke-width="1.5"/><text class="height-badge" x="${base.x+22}" y="${yy-17.5}">${item.level}</text>`:''}${item.mini?`<text class="cell-label" x="${base.x}" y="${yy+23}">ATH</text>`:''}`;
+    }}
+  $('boardSvg').setAttribute('viewBox',vb);$('boardSvg').innerHTML=`<defs><filter id="soft"><feGaussianBlur stdDeviation="1.8"/></filter></defs><g id="anchorLayer">${anchors}</g><g id="cityLayer">${cells}</g><g id="hoverLayer"></g>`;
+  $('boardSvg').setAttribute('preserveAspectRatio','xMidYMid meet');
+}
+function renderHover(anchor){
+  const layer=$('hoverLayer');if(!layer||!state)return;layer.innerHTML='';
+  if(state.phase==='place'&&state.selectedTile){
+    const cand=evaluatePlacement(state.players[state.currentPlayer].city,state.selectedTile,anchor,state.rotation),cells=getFootprint(state.selectedTile,anchor,state.rotation),map=getTopMap(state.players[state.currentPlayer].city);
+    const level=cand.level||1;
+    layer.innerHTML=cells.map(c=>{const x=Math.sqrt(3)*34*(c.q+c.r/2),y=51*c.r-(level-1)*10;return `<polygon class="${cand.valid?'preview-valid':'preview-invalid'}" points="${hexPoints(x,y,34)}"/>`;}).join('');
+    if(cand.valid){const impact=previewImpact(state.players[state.currentPlayer],state.selectedTile,cand);$('previewText').textContent=`${cand.reason} · impact immédiat estimé ${impact>=0?'+':''}${impact} pt${Math.abs(impact)>1?'s':''}`;}
+    else $('previewText').textContent=cand.reason;
+    $('previewText').style.color=cand.valid?'#3b7650':'#a44f3f';
+  }else if(state.phase==='athenaPlace'&&state.pendingReward){
+    const {tops}=getTopMap(state.players[state.currentPlayer].city),top=tops.get(key(anchor.q,anchor.r));const valid=!top||!top.mini;
+    const level=top?top.level+1:1;const x=Math.sqrt(3)*34*(anchor.q+anchor.r/2),y=51*anchor.r-(level-1)*10;
+    layer.innerHTML=`<polygon class="${valid?'preview-valid':'preview-invalid'}" points="${hexPoints(x,y,34)}"/>`;
+    $('previewText').textContent=valid?`Mini-tuile · niveau ${level}`:'Une mini-tuile ne peut pas recouvrir une autre mini-tuile.';$('previewText').style.color=valid?'#3b7650':'#a44f3f';
+  }else{$('previewText').textContent='';}
+}
+function previewImpact(player,tile,candidate){
+  const before=scoreDetails(player,state).total,temp=clone(player);
+  temp.city.push({id:'preview-estimate',level:candidate.level,mini:false,cells:candidate.cells.map(c=>({q:c.q,r:c.r,piece:c.piece}))});
+  const coveredQuarries=candidate.covered.filter(c=>c.piece.kind==='quarry').length;
+  temp.stones+=Math.min(coveredQuarries,state.reserve);
+  return scoreDetails(temp,state).total-before;
+}
+function hexPoints(cx,cy,r){return Array.from({length:6},(_,i)=>{const a=(30+i*60)*Math.PI/180;return `${cx+Math.cos(a)*r},${cy+Math.sin(a)*r}`;}).join(' ');}
+function pieceIcon(piece,x,y){
+  const color='#fff9e9';let shapes='';
+  if(piece.kind==='quarry')shapes=`<path d="M-12 5 L-7 -5 L2 -8 L12 -2 L10 8 L-3 10 Z" fill="none" stroke="${color}" stroke-width="2"/><path d="M-5 -3 L2 5 M2 -7 L7 -2" stroke="${color}" stroke-width="2"/>`;
+  else if(piece.kind==='plaza'){
+    shapes=`<path d="M-14 3 Q0 -11 14 3 L14 7 H-14Z" fill="none" stroke="${color}" stroke-width="2"/><path d="M-10 7 V11 M0 7 V11 M10 7 V11" stroke="${color}" stroke-width="2"/>`;
+    const stars=Math.max(1,Math.min(3,piece.stars||1));for(let i=0;i<stars;i++)shapes+=`<polygon points="${starPoints((i-(stars-1)/2)*10,-9,4,1.8)}" fill="${color}"/>`;
+  }else if(piece.kind==='double'){
+    shapes=`<path d="M-13 9 L-13 -2 L-5 -9 L3 -2 L3 9 Z M1 9 L1 -2 L9 -9 L15 -2 L15 9 Z" fill="none" stroke="${color}" stroke-width="1.8"/><path d="M-9 2 H-1 M5 2 H12" stroke="${color}" stroke-width="1.5"/>`;
+  }else{
+    const d=piece.district;
+    if(d==='house')shapes=`<path d="M-13 -1 L0 -12 L13 -1 V11 H-13Z" fill="none" stroke="${color}" stroke-width="2.3"/><path d="M-4 11 V2 H4 V11 M-8 0 H-4 M5 0 H9" stroke="${color}" stroke-width="1.6"/>`;
+    if(d==='market')shapes=`<path d="M-13 -4 H13 L10 -11 H-10Z" fill="none" stroke="${color}" stroke-width="2"/><path d="M-11 -4 V9 M0 -4 V9 M11 -4 V9 M-14 9 H14" stroke="${color}" stroke-width="2"/><path d="M-7 -4 V-10 M0 -4 V-10 M7 -4 V-10" stroke="${color}" stroke-width="1.5"/>`;
+    if(d==='barracks')shapes=`<path d="M0 -13 L12 -8 V1 Q9 9 0 13 Q-9 9 -12 1 V-8Z" fill="none" stroke="${color}" stroke-width="2.1"/><path d="M-6 0 H6 M0 -6 V7" stroke="${color}" stroke-width="1.7"/>`;
+    if(d==='temple')shapes=`<path d="M-14 -5 L0 -13 L14 -5Z M-13 8 H13 M-10 -4 V7 M-3 -4 V7 M4 -4 V7 M11 -4 V7" fill="none" stroke="${color}" stroke-width="2"/><path d="M-15 10 H15" stroke="${color}" stroke-width="2"/>`;
+    if(d==='garden')shapes=`<path d="M0 10 V0 M0 2 Q-15 -1 -9 -12 Q1 -12 0 2 Q2 -13 12 -10 Q13 1 0 5" fill="none" stroke="${color}" stroke-width="2.2"/><path d="M-8 10 H8" stroke="${color}" stroke-width="2"/>`;
+  }
+  return `<g transform="translate(${x} ${y})">${shapes}</g>`;
+}
+function starPoints(cx,cy,r,inner){return Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*inner/r:r;return `${cx+Math.cos(a)*rr},${cy+Math.sin(a)*rr}`;}).join(' ');}
+function thumbIcon(piece,x,y){const sym=piece.kind==='quarry'?'◆':piece.kind==='plaza'?'✦':piece.kind==='double'?'Ⅱ':GAME_DATA.districts[piece.district]?.icon||'•';return `<text x="${x}" y="${y+4}" text-anchor="middle" fill="#fff9eb" font-size="${piece.kind==='plaza'?14:13}" font-family="Georgia" font-weight="bold">${sym}</text>`;}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function selectMarket(index){
+  if(state.phase!=='pick'||state.gameOver)return;const player=state.players[state.currentPlayer];if(index>player.stones){showToast('Vous ne possédez pas assez de pierres pour cette tuile.');return;}
+  const tile=state.market[index];player.stones-=index;state.reserve+=index;state.market.splice(index,1);state.selectedTile=tile;state.selectedIndex=index;state.rotation=0;state.phase='place';
+  addLog(`${player.name} choisit une tuile au rang ${index+1} et paie ${index} pierre(s).`);
+  if(state.market.length===1){if(state.stacks.length){const leftover=state.market[0];state.market=[leftover,...state.stacks.shift()];state.pendingRefill=true;addLog('Le chantier est réapprovisionné ; le marqueur d’architecte passera au joueur suivant.');}else state.endAfterTurn=true;}
+  renderAll();
+}
+function placeSelected(anchor){
+  if(state.phase!=='place'||!state.selectedTile)return;const p=state.players[state.currentPlayer],c=evaluatePlacement(p.city,state.selectedTile,anchor,state.rotation);
+  if(!c.valid){showToast(c.reason);return;}
+  const tileId=`placed-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
+  p.city.push({id:tileId,level:c.level,mini:false,cells:c.cells.map(x=>({q:x.q,r:x.r,piece:x.piece}))});
+  const quarryCount=c.covered.filter(x=>x.piece.kind==='quarry').length;const gained=Math.min(quarryCount,state.reserve);p.stones+=gained;state.reserve-=gained;
+  addLog(`${p.name} pose une tuile au niveau ${c.level}${gained?` et récupère ${gained} pierre(s)`:''}.`);
+  state.selectedTile=null;state.selectedIndex=null;state.rotation=0;
+  if(state.athena){const newM=state.missions.filter(m=>!p.completedMissions.includes(m.id)&&missionSatisfied(p,m));if(newM.length){state.pendingRewards=newM.map(m=>m.id);state.phase='athenaPick';renderAll();return;}}
+  finishTurn();
+}
+function finishTurn(){
+  if(state.endAfterTurn){state.phase='ended';state.gameOver=true;state.scoreSummary=state.players.map(p=>({name:p.name,score:scorePlayer(p,state),stones:p.stones,details:scoreDetails(p,state)}));addLog('Le chantier est épuisé. Le décompte final commence.');state.undoSnapshot=null;renderAll();return;}
+  const prev=state.currentPlayer;state.currentPlayer=(state.currentPlayer+1)%state.players.length;
+  if(state.pendingRefill){state.chief=state.currentPlayer;state.pendingRefill=false;state.round++;}
+  else if(state.currentPlayer===state.chief)state.round++;
+  state.phase='pick';state.selectedTile=null;state.selectedIndex=null;state.rotation=0;state.pendingReward=null;state.pendingMission=null;
+  state.undoSnapshot=snapshotOf(state);renderAll();
+}
+function rotateSelected(n){if(state.phase!=='place')return;state.rotation=(state.rotation+n+6)%6;renderAll();}
+function undoTurn(){if(!state?.undoSnapshot||state.gameOver)return;const snap=clone(state.undoSnapshot);state=snap;state.undoSnapshot=snapshotOf(state);renderAll();showToast('Le tour en cours a été annulé.');}
+
+function renderAthenaPrompt(){
+  if(!state||!state.athena)return;
+  const p=state.players[state.currentPlayer];
+  if(state.phase==='athenaPick'){
+    const id=state.pendingRewards[0],m=state.missions.find(x=>x.id===id);if(!m)return;
+    $('athenaPrompt').innerHTML='';
+    const html=`<div class="athena-prompt"><h3>Carte à valider : ${escapeHtml(m.title)}</h3><p>En validant, vous gagnez l’élément de statue « ${m.part} » et choisissez une mini-tuile. Elle se pose sur une case libre ou au-dessus d’une case existante ; une mini-tuile ne peut pas en recouvrir une autre.</p><div class="reward-options">${m.rewards.map((r,i)=>`<button class="reward-option" data-reward="${i}">${escapeHtml(r.label)}</button>`).join('')}</div><button class="btn btn-light btn-small" id="skipAthena" style="margin-top:8px;width:100%">Ne pas valider maintenant</button></div>`;
+    $('athenaPrompt').innerHTML=`<div class="selection-title">Choix de la récompense</div>${html}`;
+    $('athenaPrompt').querySelectorAll('[data-reward]').forEach(btn=>btn.addEventListener('click',()=>chooseAthenaReward(Number(btn.dataset.reward))));
+    $('skipAthena').addEventListener('click',skipAthenaMission);
+  }else if(state.phase==='athenaPlace'){
+    $('athenaPrompt').innerHTML=`<div class="selection-title">Mini-tuile sélectionnée</div><div class="selection-hint">${escapeHtml(state.pendingReward.label)} · Touchez une case pour la placer.</div><div class="rotate-row"><button class="btn btn-danger btn-small" id="cancelAthena">Annuler la récompense</button></div>`;
+    $('cancelAthena').addEventListener('click',()=>{showToast('La récompense doit être placée pour terminer le tour.');});
+  }
+}
+function skipAthenaMission(){
+  const id=state.pendingRewards.shift(),m=state.missions.find(x=>x.id===id);
+  if(m)addLog(`${state.players[state.currentPlayer].name} décide de ne pas valider ${m.title} pour le moment.`);
+  if(state.pendingRewards.length){state.phase='athenaPick';renderAll();return;}
+  finishTurn();
+}
+function chooseAthenaReward(index){
+  const id=state.pendingRewards[0],m=state.missions.find(x=>x.id===id),p=state.players[state.currentPlayer];
+  const reward=clone(m.rewards[index]);state.pendingMission=id;state.pendingReward=reward;state.phase='athenaPlace';
+  if(!p.completedMissions.includes(id)){p.completedMissions.push(id);p.statueParts.push(m.part);}
+  addLog(`${p.name} valide ${m.title} et gagne la partie de statue « ${m.part} ».`);renderAll();
+}
+function placeAthenaReward(anchor){
+  if(state.phase!=='athenaPlace'||!state.pendingReward)return;const p=state.players[state.currentPlayer],{tops}=getTopMap(p.city),top=tops.get(key(anchor.q,anchor.r));
+  if(top?.mini){showToast('Une mini-tuile ne peut pas recouvrir une autre mini-tuile.');return;}
+  const level=top?top.level+1:1;const reward=clone(state.pendingReward);delete reward.id;delete reward.label;
+  const id=`mini-${Date.now()}-${Math.random().toString(36).slice(2,5)}`;
+  p.city.push({id,level,mini:true,cells:[{q:anchor.q,r:anchor.r,piece:reward}]});
+  if(top?.piece.kind==='quarry'&&state.reserve>0){p.stones++;state.reserve--;}
+  addLog(`${p.name} place une mini-tuile ${pieceLabel(reward)} au niveau ${level}.`);
+  state.pendingRewards.shift();state.pendingReward=null;state.pendingMission=null;
+  const newlyUnlocked=state.missions.filter(m=>!p.completedMissions.includes(m.id)&&!state.pendingRewards.includes(m.id)&&missionSatisfied(p,m)).map(m=>m.id);
+  state.pendingRewards.push(...newlyUnlocked);
+  if(state.pendingRewards.length){state.phase='athenaPick';renderAll();return;}
+  finishTurn();
+}
+function renderScoreArea(){
+  const area=$('scoreArea');if(!state.gameOver){area.innerHTML='';return;}
+  const scores=state.players.map(p=>({player:p,detail:scoreDetails(p,state)})).sort((a,b)=>b.detail.total-a.detail.total||b.player.stones-a.player.stones);
+  const winner=scores[0],tie=scores.filter(x=>x.detail.total===winner.detail.total&&x.player.stones===winner.player.stones);
+  const winnerText=tie.length>1?`Égalité entre ${tie.map(x=>escapeHtml(x.player.name)).join(' et ')}`:`Victoire de ${escapeHtml(winner.player.name)} !`;
+  area.innerHTML=`<div class="winner-banner"><div class="eyebrow">Prestige de la cité</div><div class="winner">${winnerText}</div><p style="margin:7px 0 0;color:#776d58">${winner.detail.total} points${tie.length>1?' · le départage se fait au nombre de pierres':''}</p><div style="margin-top:14px"><button class="btn btn-primary" id="newGameBtn">Nouvelle partie</button></div></div><div class="score-grid">${scores.map(({player,detail})=>`<div class="panel score-card"><h3><span>${escapeHtml(player.name)}</span><span class="score-total">${detail.total}</span></h3>${detail.categories.map(c=>`<div class="score-line"><span>${c.label} <small style="color:#999">(${c.raw} val. + ${c.bonus} bonus) × ${c.stars} ✦</small></span><strong>${c.points} pts</strong></div>`).join('')}<div class="score-line"><span>Pierres conservées ${state.athena&&player.statueParts.length===4?'(statue complète ×5)':'(×1)'}</span><strong>${detail.stonePoints} pts</strong></div><div class="score-line"><span>Éléments d’Athéna</span><strong>${player.statueParts.length}/4</strong></div></div>`).join('')}</div>`;
+  $('newGameBtn').addEventListener('click',()=>{backToConfig();});
+}
+function scorePlayer(p,s){return scoreDetails(p,s).total;}
+function scoreDetails(player,s){
+  const {tops}=getTopMap(player.city);const cells=[...tops.entries()].map(([k,v])=>({key:k,pos:parseKey(k),...v}));
+  const plazaStars={};for(const c of cells)if(c.piece.kind==='plaza')plazaStars[c.piece.district]=(plazaStars[c.piece.district]||0)+(c.piece.stars||1);
+  const categoryData={};for(const d of Object.keys(GAME_DATA.districts))categoryData[d]=[];
+  for(const c of cells){for(const d of pieceDistricts(c.piece))if(categoryData[d])categoryData[d].push(c);}
+  // Plus grand groupe d'habitations (liaison par arêtes hexagonales).
+  const houseCells=categoryData.house;let largestHouseSet=new Set(),visited=new Set();
+  for(const c of houseCells){if(visited.has(c.key))continue;const queue=[c],group=[];visited.add(c.key);while(queue.length){const cur=queue.shift();group.push(cur);for(const d of DIRS){const k=key(cur.pos.q+d.q,cur.pos.r+d.r);if(!visited.has(k)&&houseCells.some(x=>x.key===k)){visited.add(k);queue.push(houseCells.find(x=>x.key===k));}}}if(group.length>largestHouseSet.size)largestHouseSet=new Set(group.map(x=>x.key));}
+  const hasEdge=c=>DIRS.some(d=>!tops.has(key(c.pos.q+d.q,c.pos.r+d.r)));
+  const surrounded=c=>DIRS.every(d=>tops.has(key(c.pos.q+d.q,c.pos.r+d.r)));
+  const marketNearPlace=c=>DIRS.some(d=>{const n=tops.get(key(c.pos.q+d.q,c.pos.r+d.r));return n&&n.piece.kind==='plaza'&&n.piece.district==='market';});
+  const lake=hasLake(tops);
+  const gardenNearLake=c=>DIRS.some(d=>{const q=c.pos.q+d.q,r=c.pos.r+d.r;if(tops.has(key(q,r)))return false;return DIRS.every(e=>tops.has(key(q+e.q,r+e.r)));});
+  const variants=s.variants||{};const categories=[];
+  for(const d of Object.keys(GAME_DATA.districts)){
+    let eligible=categoryData[d].filter(c=>plazaStars[d]>0);
+    if(d==='house')eligible=eligible.filter(c=>largestHouseSet.has(c.key));
+    if(d==='market')eligible=eligible.filter(c=>!DIRS.some(dir=>{const n=tops.get(key(c.pos.q+dir.q,c.pos.r+dir.r));return n&&pieceDistricts(n.piece).includes('market');}));
+    if(d==='barracks')eligible=eligible.filter(hasEdge);
+    if(d==='temple')eligible=eligible.filter(surrounded);
+    let raw=eligible.reduce((sum,c)=>sum+c.level,0),bonus=0;
+    if(d==='house'&&variants.house&&raw>=10)bonus=raw;
+    if(d==='market'&&variants.market){bonus=eligible.filter(marketNearPlace).reduce((a,c)=>a+c.level,0);}
+    if(d==='barracks'&&variants.barracks){bonus=eligible.filter(c=>{const empty=DIRS.filter(dir=>!tops.has(key(c.pos.q+dir.q,c.pos.r+dir.r))).length;return empty===3||empty===4;}).reduce((a,c)=>a+c.level,0);}
+    if(d==='temple'&&variants.temple)bonus=eligible.filter(c=>c.level>=2).reduce((a,c)=>a+c.level,0);
+    if(d==='garden'&&variants.garden)bonus=eligible.filter(gardenNearLake).reduce((a,c)=>a+c.level,0);
+    const stars=plazaStars[d]||0;const points=(raw+bonus)*stars;
+    categories.push({key:d,label:GAME_DATA.districts[d].label,raw,bonus,stars,points,validCount:eligible.length});
+  }
+  const statueComplete=s.athena&&player.statueParts.length===4;const stonePoints=player.stones*(statueComplete?5:1);
+  const total=categories.reduce((a,c)=>a+c.points,0)+stonePoints;
+  return {categories,stonePoints,total,statueComplete,lake};
+}
+
+function maybeSetPrompt(){if(state.phase==='athenaPick'||state.phase==='athenaPlace')renderAthenaPrompt();}
+function renderGameAfterPrompt(){renderAll();maybeSetPrompt();}
+// renderAll calls renderSelection before Athena selection UI; reapply detailed panel state.
+const originalRenderAll=renderAll;
+renderAll=function(){originalRenderAll();maybeSetPrompt();};
+
+$('boardSvg').addEventListener('pointermove',e=>{const target=e.target.closest('[data-cell]');if(!target)return;const a=parseKey(target.dataset.cell);renderHover(a);});
+$('boardSvg').addEventListener('pointerleave',()=>{if($('hoverLayer'))$('hoverLayer').innerHTML='';$('previewText').textContent='';});
+$('boardSvg').addEventListener('click',e=>{const target=e.target.closest('[data-cell]');if(!target||!state)return;const a=parseKey(target.dataset.cell);if(state.phase==='place')placeSelected(a);else if(state.phase==='athenaPlace')placeAthenaReward(a);});
+$('rotateLeft').addEventListener('click',()=>rotateSelected(-1));$('rotateRight').addEventListener('click',()=>rotateSelected(1));$('cancelPlacement').addEventListener('click',undoTurn);
+$('undoBtn').addEventListener('click',undoTurn);
+$('exportBtn').addEventListener('click',()=>{
+  if(!state)return;const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='acropole-partie.json';a.click();URL.revokeObjectURL(url);showToast('Export JSON préparé.');
+});
+$('importBtn').addEventListener('click',()=>$('importFile').click());
+$('importFile').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const imported=JSON.parse(reader.result);if(!imported.players||!imported.market||!imported.phase)throw new Error('Format non reconnu');imported.undoSnapshot=imported.undoSnapshot||snapshotOf(imported);enterGame(imported);showToast('Partie importée.');}catch(err){showToast('Fichier JSON invalide ou incompatible.');}e.target.value='';};reader.readAsText(file);});
+$('resetBtn').addEventListener('click',()=>openModal('Réinitialiser la partie ?','La partie actuelle sera remplacée par une nouvelle partie avec les mêmes réglages.',()=>{const cfg={players:state.players.map(p=>({name:p.name,type:p.type})),variants:state.variants,quick:state.quick,athena:state.athena,athenaRules:state.athenaRules};enterGame(createGame(cfg));}));
+function openModal(title,text,action){$('modalTitle').textContent=title;$('modalText').textContent=text;modalAction=action;$('modalBackdrop').style.display='flex';}
+$('modalCancel').addEventListener('click',()=>{$('modalBackdrop').style.display='none';modalAction=null;});
+$('modalConfirm').addEventListener('click',()=>{$('modalBackdrop').style.display='none';if(modalAction)modalAction();modalAction=null;});
+
+function scheduleAI(){clearTimeout(aiTimer);if(!state||state.gameOver)return;const p=state.players[state.currentPlayer];if(p.type!=='ai')return;if(['pick','place','athenaPick','athenaPlace'].includes(state.phase))aiTimer=setTimeout(aiTurn,520);}
+function aiTurn(){if(!state||state.gameOver)return;const p=state.players[state.currentPlayer];if(p.type!=='ai')return;
+  if(state.phase==='athenaPick'){
+    const id=state.pendingRewards[0],m=state.missions.find(x=>x.id===id);if(!m)return;chooseAthenaReward(0);return;
+  }
+  if(state.phase==='athenaPlace'){
+    const {tops}=getTopMap(p.city);let target=null;
+    for(const [k,t] of tops){if(!t.mini){target=parseKey(k);break;}}
+    if(!target){const b=getCityBounds(p.city);target={q:b.maxQ+1,r:b.maxR};}
+    placeAthenaReward(target);return;
+  }
+  if(state.phase==='place'){
+    let best=null,bestScore=-Infinity;const b=getCityBounds(p.city);const tile=state.selectedTile;
+    for(let q=b.minQ-2;q<=b.maxQ+2;q++)for(let r=b.minR-2;r<=b.maxR+2;r++)for(let rot=0;rot<6;rot++){
+      const cand=evaluatePlacement(p.city,tile,{q,r},rot);if(!cand.valid)continue;
+      const score=placementHeuristic(p,tile,cand,state)+Math.random()*.15;
+      if(score>bestScore){bestScore=score;best={anchor:{q,r},rot};}
+    }
+    if(best){state.rotation=best.rot;placeSelected(best.anchor);}else{undoTurn();showToast('L’IA annule une pose impossible.');}
+    return;
+  }
+  if(state.phase==='pick'){
+    let choice=0,best=-Infinity;
+    for(let i=0;i<state.market.length&&i<=p.stones;i++){
+      const tile=state.market[i];let val=0;
+      for(const c of tile.cells){if(c.piece.kind==='quarry')val+=.8;if(c.piece.kind==='plaza')val+=(getTopMap(p.city).tops.size>0?1.1:0);if(c.piece.kind==='district')val+=p.city.length*.01;}
+      val-=i*.55;
+      if(val>best){best=val;choice=i;}
+    }
+    selectMarket(choice);
+  }
+}
+function placementHeuristic(player,tile,cand,s){
+  let score=cand.level*1.1;const {tops}=getTopMap(player.city);
+  for(const c of cand.cells){const piece=c.piece;
+    if(piece.kind==='quarry'&&cand.level>1)score+=1.2;
+    if(piece.kind==='plaza'&&![...tops.values()].some(x=>x.piece.kind==='plaza'&&x.piece.district===piece.district))score+=2.2;
+    if(piece.kind==='district'&&[...tops.values()].some(x=>x.piece.kind==='plaza'&&x.piece.district===piece.district))score+=1.7;
+    if(piece.kind==='district'&&piece.district==='garden')score+=.6;
+  }
+  return score;
+}
+
+// Setup UI
+function renderSeats(){const n=Number($('playerCount').value);$('seatList').innerHTML=Array.from({length:n},(_,i)=>`<div class="seat"><div><small>Architecte ${i+1}</small><input type="text" id="seatName${i}" value="${i===0?'Joueur 1':`Joueur ${i+1}`}" maxlength="18" aria-label="Nom du joueur ${i+1}"></div><select id="seatType${i}" aria-label="Contrôle du joueur ${i+1}"><option value="human" ${i===0?'selected':''}>Humain</option><option value="ai" ${i===0?'':'selected'}>IA locale</option></select></div>`).join('');}
+$('playerCount').addEventListener('change',renderSeats);renderSeats();
+$('athenaToggle').addEventListener('change',()=>{$('athenaCustomBox').style.display=$('athenaToggle').checked?'block':'none';});
+$('athenaCustom').addEventListener('change',()=>{$('athenaCustomFields').style.display=$('athenaCustom').checked?'grid':'none';});
+$('startBtn').addEventListener('click',()=>{
+  const n=Number($('playerCount').value),players=Array.from({length:n},(_,i)=>({name:$(`seatName${i}`).value.trim()||`Joueur ${i+1}`,type:$(`seatType${i}`).value}));
+  const variants={house:$('vHouse').checked,market:$('vMarket').checked,barracks:$('vBarracks').checked,temple:$('vTemple').checked,garden:$('vGarden').checked};
+  const custom=$('athenaCustom').checked;const athenaRules=custom?{villaThreshold:Math.max(1,Number($('athenaVillaThreshold').value)||4),watchThreshold:Math.max(1,Number($('athenaWatchThreshold').value)||2),luxuryLevel:Math.max(2,Number($('athenaLuxuryLevel').value)||3)}:{villaThreshold:4,watchThreshold:2,luxuryLevel:3};
+  enterGame(createGame({players,variants,quick:$('quickMode').checked,athena:$('athenaToggle').checked,athenaRules}));
+});
+$('resumeBtn').addEventListener('click',()=>{const saved=readLocal();if(saved)enterGame(saved);});
+$('discardSaveBtn').addEventListener('click',()=>{localStorage.removeItem('acropole-prototype-save');$('resumeBox').style.display='none';});
+const savedAtLoad=readLocal();if(savedAtLoad&&!savedAtLoad.gameOver){$('resumeBox').style.display='flex';}
+
+// Restaurer l'interface correcte après import/reprise.
+const _enterGame=enterGame;
+enterGame=function(s){_enterGame(s);if(state?.phase==='athenaPick'||state?.phase==='athenaPlace')renderAthenaPrompt();};
+
+// Export global pour inspection et personnalisation dans un fichier unique.
+window.GAME_DATA=GAME_DATA;
+</script>
+</body>
+</html>
