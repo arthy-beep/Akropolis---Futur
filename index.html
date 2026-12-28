@@ -2,10 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#183f4b">
-<meta name="description" content="Prototype jouable de construction de cité inspiré du jeu Acropolis, avec variantes et module Athena.">
-<title>Acropole — Cité des Architectes</title>
+<meta name="description" content="Jeu de construction de cité inspiré d’Akropolis, interface tactile mobile et module Athena expérimental.">
+<title>Akropolis — Cité des Architectes</title>
 <!--
   DÉPLOIEMENT GITHUB PAGES
   1. Enregistrer ce fichier sous le nom index.html à la racine du dépôt GitHub.
@@ -17,7 +17,8 @@
   Les règles de pose et de score sont modélisées à partir des livrets publics.
   Le catalogue exact des 18 cartes Athena et la composition exacte de chaque tuile
   ne sont pas reproduits intégralement : ces éléments sont isolés dans GAME_DATA.
-  Les visuels SVG sont originaux et ne reprennent pas les illustrations du jeu.
+  Les visuels SVG et l’interface tactile sont originaux ; ils reprennent la hiérarchie générale
+  d’un jeu de pose de tuiles en ligne sans copier les graphismes ni les ressources de BGA.
 -->
 <style>
 :root{
@@ -145,11 +146,174 @@ input:focus,select:focus,button:focus-visible{outline:3px solid rgba(57,120,136,
 .modal p{color:#67716a;line-height:1.5;font-size:14px}
 @media(max-width:980px){.game-layout{grid-template-columns:1fr}.side-column{grid-template-columns:1fr 1fr}.market-card{grid-column:span 2}.market-list{grid-template-columns:1fr 1fr;max-height:260px}}
 @media(max-width:650px){#athenaCustomFields{grid-template-columns:1fr!important}main{padding:14px 10px 35px}.topbar{height:58px}.top-meta{display:none}.config-head{padding:25px 20px 14px}.config-body{padding:19px 17px 22px}.config-grid{grid-template-columns:1fr}.seat-list{grid-template-columns:1fr}.seat{grid-template-columns:1fr 112px}.config-start{align-items:flex-start;flex-direction:column}.game-head{display:block}.game-actions{justify-content:flex-start;margin-top:12px}.game-title h1{font-size:25px}.board-panel{padding:10px}.board-wrap{min-height:390px}#boardSvg{height:420px}.side-column{grid-template-columns:1fr}.market-card{grid-column:auto}.market-list{grid-template-columns:1fr 1fr;max-height:310px}.market-tile{grid-template-columns:24px 1fr;gap:5px;padding:5px}.market-info{display:none}.tile-mini{height:37px}.mini-cell{width:27px;height:30px}.board-top{align-items:flex-start;flex-direction:column}.board-hint{display:block}.board-hint span{display:block;margin-bottom:4px}}
+
+/* --------------------------------------------------------------------------
+   MOBILE-FIRST TABLETOP REDESIGN
+   Inspired by the clear board / construction-site hierarchy of digital
+   tile-placement games; all artwork and UI styling here are original.
+---------------------------------------------------------------------------- */
+:root{
+  --sea:#163b43;--sea2:#214f58;--sea3:#3f7880;--foam:#eff2e9;
+  --marble:#f7f2e7;--marble2:#e8dfce;--stone:#b9ad98;--ink:#243536;
+  --gold:#bd9650;--gold2:#e1c582;--shadow:0 10px 24px rgba(13,39,43,.16);
+  --house:#548eac;--market:#d4a638;--barracks:#b85f50;--temple:#8976a9;--garden:#6f9969;--quarry:#929a98;
+}
+html{background:#d6e0d9}
+body{background:
+  radial-gradient(ellipse at 50% -20%,rgba(255,255,255,.92),transparent 52%),
+  linear-gradient(145deg,#e8eee8 0%,#d1ddd8 54%,#e6dece 100%)}
+.topbar{background:linear-gradient(90deg,#102f37,#1a4b54 58%,#183f49);height:62px;border-bottom:1px solid #c7a86c;box-shadow:0 4px 18px #12363b35}
+.brand{letter-spacing:.14em;font-size:13px}
+.brand-mark{width:34px;height:34px;border-radius:7px;border-color:#d6ba7c}
+main{max-width:1540px;padding-top:18px}
+.panel{border-color:#d2c8b7;box-shadow:0 8px 25px rgba(25,49,46,.10)}
+/* Desktop table layout */
+.game-layout{grid-template-columns:minmax(0,1fr) 330px;gap:13px}
+.board-panel{padding:15px;background:linear-gradient(145deg,#fbf8ef,#f0eadc)}
+.board-wrap{min-height:460px;border:1px solid #c4b99f;background:
+  radial-gradient(ellipse at 50% 43%,#fdfbf4 0%,#eee5d3 72%,#e3dac7 100%);
+  box-shadow:inset 0 1px 0 #fff, inset 0 -12px 24px rgba(91,79,56,.06)}
+#boardSvg{height:clamp(430px,54vw,680px)}
+.board-top{padding:0 2px 8px;border-bottom:1px solid #e6dece}
+.board-top h2{font-size:20px;letter-spacing:.01em}
+.turn-pill{background:#e5eee9;border-color:#c3d5ca;color:#2d5a4d}
+.side-column{gap:11px}
+.side-card{padding:13px 14px;background:linear-gradient(145deg,#fbf8f0,#f1ebdf)}
+.side-card h2{font-size:16px;letter-spacing:.01em}
+.player-card{background:#fffdf7;border-color:#d9d0c0;padding:9px 10px}
+.player-card.active{border:2px solid #b99451;background:#fcf5e3}
+.market-card{background:linear-gradient(145deg,#f9f4e8,#eee5d4);border-color:#cdbb98}
+.market-card h2{display:flex;align-items:center;justify-content:space-between;font-size:17px}
+.market-list{gap:8px}
+.market-tile{background:linear-gradient(145deg,#fffef9,#f2ecdf);border-color:#d5cbb8;min-height:68px}
+.market-tile:hover:not(:disabled){background:#fff8e9;box-shadow:0 3px 9px #8f75421c}
+.market-tile.selected{border:2px solid #ac843e;background:#fff3d7;box-shadow:0 3px 10px #9f7a3826}
+.market-cost{background:#254f57;color:#fff4d8;width:27px;height:27px;box-shadow:0 1px 3px #0002}
+.tile-mini{height:54px}
+.selection-box{background:#f8f0db;border-color:#cfb77f}
+.selection-title{font-size:14px;color:#604a25}
+.btn{min-height:40px}
+.btn-small{min-height:34px}
+/* More tactile, layered hexes */
+.hex{stroke:#fff9e9;stroke-width:2.6;stroke-linejoin:round;filter:drop-shadow(0 3px 2px rgba(36,48,42,.22))}
+.anchor-hex{fill:rgba(255,255,255,.045);stroke:rgba(52,92,89,.13);stroke-width:1.15;cursor:pointer}
+.anchor-hex:hover{fill:rgba(219,180,99,.20);stroke:rgba(153,112,43,.55)}
+.preview-valid{fill:rgba(88,153,106,.46);stroke:#36794b;stroke-width:2.8;stroke-dasharray:6 3}
+.preview-invalid{fill:rgba(183,83,65,.4);stroke:#a74c3d;stroke-width:2.8;stroke-dasharray:6 3}
+.height-badge{font-size:10px}
+/* Score and utility controls */
+.game-actions .btn{border-radius:8px}
+.toast{bottom:calc(15px + env(safe-area-inset-bottom));z-index:60}
+
+@media(max-width:980px){
+  main{padding-left:12px;padding-right:12px}
+  .game-layout{grid-template-columns:1fr;gap:10px}
+  .side-column{grid-template-columns:1fr 1fr}
+  .market-card{grid-column:span 2}
+}
+/* Phone layout: compact HUD, city first, horizontally browsable construction site. */
+@media(max-width:700px){
+  html,body{min-height:100%;overscroll-behavior-x:none}
+  body{background:linear-gradient(180deg,#dce6e0 0%,#cbd9d5 100%)}
+  .topbar{height:52px;padding:0 13px;position:sticky;top:0;z-index:40}
+  .brand{font-size:11px;gap:9px;letter-spacing:.11em}
+  .brand-mark{width:29px;height:29px;font-size:19px}
+  main{padding:8px 8px calc(18px + env(safe-area-inset-bottom));}
+  #gameScreen{min-height:calc(100dvh - 60px)}
+  .game-head{margin:0 0 7px;align-items:center;gap:7px}
+  .game-title{display:none}
+  .game-actions{width:100%;display:flex;justify-content:space-between;gap:5px;flex-wrap:nowrap}
+  .game-actions .btn{padding:6px 8px;min-height:34px;font-size:10px;white-space:nowrap;box-shadow:none}
+  .game-actions #exportBtn,.game-actions #importBtn{display:inline-flex}
+  .game-layout{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+  .side-column{display:contents}
+  .side-card{padding:8px 10px;border-radius:12px}
+  .side-card h2{font-size:12px;margin:0 0 6px;letter-spacing:.05em;text-transform:uppercase;color:#64736b}
+  /* player strip above the city */
+  .side-column>.side-card:first-child{order:0;padding:7px 9px}
+  #playersPanel{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:1px 0 2px}
+  #playersPanel::-webkit-scrollbar{display:none}
+  .player-card{min-width:128px;flex:0 0 auto;padding:6px 7px;border-radius:9px}
+  .player-card-top{gap:4px}
+  .player-pawn{width:20px;height:20px;font-size:11px}
+  .player-name{font-size:11px}
+  .player-sub{font-size:8px;letter-spacing:.04em}
+  .player-stats{gap:7px;font-size:9px;margin-top:3px}
+  .side-column>.side-card:first-child .note{font-size:9px;margin-top:3px!important}
+  /* central table: keep the complete growing city in view */
+  .board-panel{order:1;padding:7px;border-radius:13px}
+  .board-top{padding:0 1px 5px;margin-bottom:5px;align-items:center}
+  .board-top .eyebrow{font-size:8px;letter-spacing:.12em}
+  .board-top h2{font-size:14px!important;margin:1px 0 0!important}
+  .turn-pill{padding:5px 8px;font-size:10px}
+  .board-wrap{min-height:unset;height:clamp(285px,43svh,435px);border-radius:9px}
+  #boardSvg{width:100%;height:100%;min-height:0;touch-action:pan-y;}
+  .board-hint{min-height:20px;padding:5px 4px 0;display:block;font-size:10px;line-height:1.3}
+  .board-hint span{display:block;margin-bottom:2px}
+  #previewText{font-weight:bold}
+  .legend{display:none}
+  /* construction site dock */
+  .market-card{order:2;position:sticky;bottom:calc(3px + env(safe-area-inset-bottom));z-index:25;
+    padding:9px 9px 8px;border-radius:13px;border:1px solid #c6b58f;
+    background:rgba(249,245,234,.97);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    box-shadow:0 -4px 18px rgba(29,53,49,.13),0 6px 16px rgba(29,53,49,.10)}
+  .market-card h2{font-size:12px;margin:0 0 5px}
+  #marketCount{font-size:8px!important;margin:0!important}
+  .market-list{display:flex;gap:7px;max-height:none;overflow-x:auto;overflow-y:hidden;padding:0 1px 5px;scroll-snap-type:x mandatory;scrollbar-width:thin;}
+  .market-tile{position:relative;display:flex;flex:0 0 91px;width:91px;min-height:83px;height:83px;flex-direction:column;justify-content:center;gap:0;padding:5px 4px 4px;border-radius:10px;scroll-snap-align:start;text-align:center}
+  .market-tile:disabled{opacity:.42}
+  .market-cost{position:absolute;left:5px;top:5px;width:20px;height:20px;font-size:10px;z-index:1}
+  .tile-mini{height:54px;width:100%;margin-top:5px}
+  .tile-mini svg{width:78px;height:55px;flex:none}
+  .market-info{display:block;font-size:8px;line-height:1.1;margin-top:0}
+  .reserve-display{padding:4px 7px;margin-top:2px;font-size:9px;border-radius:7px}
+  .deck-stack{height:20px;width:30px;transform:scale(.75);transform-origin:right center}
+  .selection-box{margin-top:6px;padding:7px 8px;border-radius:9px}
+  #selectionStandard{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+  .selection-title{font-size:11px;margin:0}
+  .selection-hint{display:none}
+  .rotate-row{display:flex;gap:5px;margin:0;flex:0 0 auto}
+  .rotate-row .btn{flex:none;padding:6px 8px;min-height:32px;font-size:9px}
+  .side-column>#athenaPanel{order:3}
+  .side-column>.side-card:last-child{order:4}
+  #athenaPanel{max-height:190px;overflow:auto}
+  .mission{padding:7px}
+  .mission-head{font-size:10px}
+  .mission p{font-size:9px}
+  .log-list{max-height:100px;font-size:9px}
+  .footer-note{font-size:9px;margin:9px auto 0}
+  #scoreArea{padding-bottom:10px}
+  .winner-banner{padding:14px;margin:10px 0}
+  .winner-banner .winner{font-size:20px}
+  .score-grid{grid-template-columns:1fr;gap:8px;margin-top:9px}
+  .score-card{padding:10px}
+  .score-total{font-size:23px}
+  .toast{bottom:calc(12px + env(safe-area-inset-bottom));font-size:11px}
+}
+@media(max-width:390px){
+  .game-actions .btn{padding:4px 5px;font-size:8px;min-height:31px}
+  .board-wrap{height:clamp(275px,41svh,390px)}
+  .market-tile{flex-basis:83px;width:83px}
+  .rotate-row .btn{padding:5px 6px;font-size:8px}
+}
+@media(hover:none){.anchor-hex:hover{fill:rgba(255,255,255,.045);stroke:rgba(52,92,89,.13)}}
+
+
+.board-tools{display:flex;align-items:center;gap:4px;margin-left:auto;margin-right:2px;flex:none}
+.board-tools button{width:29px;height:29px;border-radius:50%;border:1px solid #d3c7b1;background:#f8f3e8;color:#49615b;font: bold 16px Arial,sans-serif;line-height:1;box-shadow:0 1px 3px #4d59451a}
+.board-tools button:active{background:#eadab8;transform:scale(.96)}
+@media(max-width:700px){.board-tools{gap:3px}.board-tools button{width:26px;height:26px;font-size:14px}#selectionStandard{gap:7px}}
+
+
+.selected-tile-preview{display:none;align-items:center;justify-content:center;flex:none}
+.selected-tile-preview svg{width:62px;height:45px}
+@media(max-width:700px){.selected-tile-preview{display:flex}.selected-tile-preview svg{width:54px;height:39px}}
+
 </style>
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><div class="brand-mark"><span>⌂</span></div><span>Acropole <span style="color:#d8b874">·</span> Cité des Architectes</span></div>
+  <div class="brand"><div class="brand-mark"><span>⌂</span></div><span>Akropolis <span style="color:#d8b874">·</span> Cité des Architectes</span></div>
   <div class="top-meta">Méditerranée · Âge des cités</div>
 </header>
 <main>
@@ -221,7 +385,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid rgba(57,120,136,
 
   <section id="gameScreen">
     <div class="game-head">
-      <div class="game-title"><div class="eyebrow">La cité prend forme</div><h1>Chantier d’Acropole</h1><p id="gameSubline">Construisez, empilez, multipliez.</p></div>
+      <div class="game-title"><div class="eyebrow">La cité prend forme</div><h1>Chantier d’Akropolis</h1><p id="gameSubline">Construisez, empilez, multipliez.</p></div>
       <div class="game-actions">
         <button class="btn btn-light btn-small" id="undoBtn">↶ Annuler le tour</button>
         <button class="btn btn-light btn-small" id="exportBtn">Exporter JSON</button>
@@ -232,7 +396,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid rgba(57,120,136,
     </div>
     <div class="game-layout">
       <section class="panel board-panel">
-        <div class="board-top"><div><div class="eyebrow">Cité de l’architecte actif</div><h2 id="boardPlayerName" style="margin:3px 0 0">Votre cité</h2></div><div class="turn-pill" id="turnPill">Tour 1 · Joueur 1</div></div>
+        <div class="board-top"><div><div class="eyebrow">Cité de l’architecte actif</div><h2 id="boardPlayerName" style="margin:3px 0 0">Votre cité</h2></div><div class="board-tools" aria-label="Zoom du plateau"><button type="button" id="zoomOut" aria-label="Dézoomer">−</button><button type="button" id="zoomFit" aria-label="Recentrer le plateau">⌂</button><button type="button" id="zoomIn" aria-label="Zoomer">+</button></div><div class="turn-pill" id="turnPill">Tour 1 · Joueur 1</div></div>
         <div id="boardWrap" class="board-wrap"><svg id="boardSvg" role="img" aria-label="Plateau hexagonal de la cité"></svg></div>
         <div class="board-hint"><span id="placementHint">Sélectionnez une tuile dans le chantier.</span><span id="previewText"></span></div>
         <div class="legend">
@@ -251,6 +415,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid rgba(57,120,136,
           <div id="selectionBox" class="selection-box">
             <div id="selectionStandard">
               <div class="selection-title" id="selectionTitle">À vous de choisir</div>
+              <span id="selectedTilePreview" class="selected-tile-preview" aria-hidden="true"></span>
               <div class="selection-hint" id="selectionHint">Choisissez une tuile. Chaque emplacement avant elle coûte une pierre.</div>
               <div class="rotate-row" id="rotateControls" style="display:none"><button class="btn btn-light btn-small" id="rotateLeft">↶ Rotation</button><button class="btn btn-light btn-small" id="rotateRight">Rotation ↷</button><button class="btn btn-danger btn-small" id="cancelPlacement">Annuler</button></div>
             </div>
@@ -277,8 +442,8 @@ input:focus,select:focus,button:focus-visible{outline:3px solid rgba(57,120,136,
 /*
  * GAME_DATA : tables centralisées pour faciliter l'ajustement des règles.
  * Les cinq contraintes de quartier et le calcul de score suivent le livret de base.
- * La génération de tuiles (1 carrière + 1 place + 1 quartier par tuile) est une
- * simplification de prototype, pas la répartition matérielle exacte de l'édition.
+ * La génération utilise des motifs pondérés variés, non la répartition exacte des 61 tuiles
+ * de l'édition. Cette table est volontairement modifiable dans GAME_DATA.
  * Athena : missions représentatives configurables ; le jeu commercial contient
  * 18 cartes Construction et des mini-tuiles spécifiques plus variées.
  */
@@ -290,7 +455,17 @@ const GAME_DATA = {
     temple:{label:'Temples',short:'Temple',color:'#8874aa',stars:2,icon:'Π'},
     garden:{label:'Jardins',short:'Jardin',color:'#6f9c68',stars:3,icon:'♣'}
   },
-  tileComposition:['quarry','plaza','district'],
+  // Motifs variés pour éviter que le chantier ne propose toujours le même triangle.
+  // Pondération illustrative : ce n'est pas la composition officielle des 61 tuiles.
+  tilePatterns:[
+    {weight:3,cells:['quarry','plaza','district']},
+    {weight:2,cells:['quarry','district','district']},
+    {weight:2,cells:['plaza','district','district']},
+    {weight:1,cells:['quarry','quarry','district']},
+    {weight:1,cells:['district','district','district']},
+    {weight:1,cells:['quarry','plaza','plaza']}
+  ],
+  plazaStarValues:[1,1,1,2,2,3],
   startTile:[
     {offset:{q:0,r:0},piece:{kind:'quarry'}},
     {offset:{q:1,r:0},piece:{kind:'plaza',district:'house',stars:1}},
@@ -322,6 +497,7 @@ const DIRS=[{q:1,r:0},{q:1,r:-1},{q:0,r:-1},{q:-1,r:0},{q:-1,r:1},{q:0,r:1}];
 const SHAPE=[{q:0,r:0},{q:1,r:0},{q:0,r:1}];
 const $=id=>document.getElementById(id);
 let state=null,aiTimer=null,toastTimer=null,modalAction=null;
+let boardViewBox=null,boardZoom=1;
 
 function clone(o){return JSON.parse(JSON.stringify(o));}
 function key(q,r){return `${q},${r}`;}
@@ -332,17 +508,17 @@ function shuffle(a){const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math
 function randomItem(a){return a[Math.floor(Math.random()*a.length)];}
 function pieceDistricts(piece){return piece.kind==='double'?(piece.districts||[]):piece.district?[piece.district]:[];}
 function pieceLabel(piece){if(piece.kind==='quarry')return 'Carrière';if(piece.kind==='plaza')return `Place ${GAME_DATA.districts[piece.district].label}`;if(piece.kind==='double')return `Double quartier`;if(piece.kind==='district')return GAME_DATA.districts[piece.district].label;return 'Mini-tuile';}
-function hexColor(piece){if(piece.kind==='quarry')return '#8d9695';if(piece.kind==='plaza')return GAME_DATA.districts[piece.district].color;if(piece.kind==='double')return GAME_DATA.districts[piece.districts[0]].color;if(piece.kind==='district')return GAME_DATA.districts[piece.district].color;return '#8d9695';}
+function hexColor(piece){if(piece.kind==='quarry')return '#919a98';if(piece.kind==='plaza')return '#d9d3c5';if(piece.kind==='double')return GAME_DATA.districts[piece.districts[0]].color;if(piece.kind==='district')return GAME_DATA.districts[piece.district].color;return '#919a98';}
 function makeCityTile(id){
-  const d=randomItem(Object.keys(GAME_DATA.districts));
-  const p=randomItem(Object.keys(GAME_DATA.districts));
-  const cells=[
-    {offset:{q:0,r:0},piece:{kind:'quarry'}},
-    {offset:{q:1,r:0},piece:{kind:'district',district:d}},
-    {offset:{q:0,r:1},piece:{kind:'plaza',district:p,stars:GAME_DATA.districts[p].stars}}
-  ];
-  const order=shuffle([0,1,2]);
-  return {id,cells:order.map(i=>cells[i]),mini:false};
+  const weighted=GAME_DATA.tilePatterns.flatMap(pattern=>Array(pattern.weight).fill(pattern));
+  const pattern=randomItem(weighted);
+  const cells=pattern.cells.map(kind=>{
+    if(kind==='quarry')return {piece:{kind:'quarry'}};
+    if(kind==='plaza')return {piece:{kind:'plaza',district:randomItem(Object.keys(GAME_DATA.districts)),stars:randomItem(GAME_DATA.plazaStarValues)}};
+    return {piece:{kind:'district',district:randomItem(Object.keys(GAME_DATA.districts))}};
+  });
+  const offsets=[{q:0,r:0},{q:1,r:0},{q:0,r:1}];
+  return {id,cells:shuffle([0,1,2]).map(i=>({offset:offsets[i],piece:cells[i].piece})),mini:false};
 }
 function makeAthenaMissions(){return shuffle(GAME_DATA.athenaMissions).slice(0,4).map((m,i)=>({...clone(m),part:['Tête','Torse','Jambes','Socle'][i],rewards:shuffle(GAME_DATA.athenaRewardKinds).map((kind,j)=>makeReward(kind,`${m.id}-${j}`)),validated:false}));}
 function makeReward(kind,id){
@@ -457,7 +633,7 @@ function renderPlayers(){
 }
 function tileThumb(tile){
   const points=tile.cells.map(c=>{const off=c.offset;const x=20+Math.sqrt(3)*18*(off.q+off.r/2),y=17+1.5*18*off.r;return {x,y,p:c.piece};});
-  const polygons=points.map(p=>`<polygon points="${hexPoints(p.x,p.y,17)}" fill="${hexColor(p.p)}" stroke="#fff9ec" stroke-width="1.7"/>${thumbIcon(p.p,p.x,p.y)}`).join('');
+  const polygons=points.map(p=>`<polygon points="${hexPoints(p.x,p.y,17)}" fill="${hexColor(p.p)}" stroke="#fff9ec" stroke-width="1.7"/><polygon points="${hexPoints(p.x,p.y,14.5)}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width=".9"/>${thumbIcon(p.p,p.x,p.y)}`).join('');
   return `<svg width="82" height="62" viewBox="0 0 82 62" aria-hidden="true">${polygons}</svg>`;
 }
 function renderMarket(){
@@ -465,13 +641,13 @@ function renderMarket(){
   $('marketList').innerHTML=state.market.map((tile,i)=>{
     const cost=i;const p=state.players[state.currentPlayer];const can=cost<=p.stones;
     const selected=state.selectedIndex===i;
-    return `<button class="market-tile ${selected?'selected':''}" data-market="${i}" ${state.phase!=='pick'||!can?'disabled':''} aria-label="Choisir la tuile ${i+1}, coût ${cost} pierre(s)"><span class="market-cost">${cost}</span><span class="tile-mini">${tileThumb(tile)}</span><span class="market-info">${i===0?'Sans coût':`${cost} pierre${cost>1?'s':''}`}</span></button>`;
+    return `<button class="market-tile ${selected?'selected':''}" data-market="${i}" ${state.phase!=='pick'||!can?'disabled':''} aria-label="Choisir la tuile ${i+1}, coût ${cost} pierre(s)"><span class="market-cost">${cost}</span><span class="tile-mini">${tileThumb(tile)}</span><span class="market-info">${i===0?'Gratuite':`${cost} pierre${cost>1?'s':''}`}</span></button>`;
   }).join('')||'<div class="note">Le chantier est vide.</div>';
   $('marketList').querySelectorAll('[data-market]').forEach(btn=>btn.addEventListener('click',()=>selectMarket(Number(btn.dataset.market))));
   $('reserveDisplay').innerHTML=`<span><b>Réserve de pioche</b><br>${state.stacks.length} pile(s) de ${state.players.length+1} tuile(s)</span><span class="deck-stack" aria-hidden="true"><i></i><i></i><i></i></span>`;
 }
 function renderSelection(){
-  const pick=state.phase==='pick';$('selectionStandard').style.display=(state.phase==='athenaPick'||state.phase==='athenaPlace')?'none':'block';$('athenaPrompt').style.display=(state.phase==='athenaPick'||state.phase==='athenaPlace')?'block':'none';$('rotateControls').style.display=state.phase==='place'?'flex':'none';
+  const pick=state.phase==='pick';$('selectionStandard').style.display=(state.phase==='athenaPick'||state.phase==='athenaPlace')?'none':(window.matchMedia('(max-width: 700px)').matches?'flex':'block');$('selectedTilePreview').innerHTML=state.phase==='place'&&state.selectedTile?tileThumb(state.selectedTile):'';$('athenaPrompt').style.display=(state.phase==='athenaPick'||state.phase==='athenaPlace')?'block':'none';$('rotateControls').style.display=state.phase==='place'?'flex':'none';
   if(state.phase==='pick'){$('selectionTitle').textContent='À vous de choisir';$('selectionHint').textContent=`Choisissez une tuile. Chaque tuile qui la précède coûte une pierre ; sans pierre, seule la première est accessible.`;$('placementHint').textContent='Sélectionnez une tuile dans le chantier.';}
   else if(state.phase==='place'){$('selectionTitle').textContent='Placez votre tuile';$('selectionHint').textContent='Survolez une case puis cliquez pour poser. Faites tourner la forme si nécessaire.';$('placementHint').textContent='Choisissez l’ancrage de la tuile sur le plateau.';}
   else if(state.phase==='athenaPick'){$('selectionTitle').textContent='Récompense d’Athéna';$('selectionHint').textContent='Choisissez une mini-tuile offerte par la carte Construction validée.';$('placementHint').textContent='Choisissez une mini-tuile dans le panneau Athena.';}
@@ -502,11 +678,18 @@ function renderBoard(){
   for(const [k,arr] of stacks){const pos=parseKey(k),base=xy(pos);arr.sort((a,b)=>a.level-b.level);for(let i=0;i<arr.length;i++){
       const item=arr[i],isTop=i===arr.length-1,yy=base.y-(item.level-1)*10;
       if(!isTop){cells+=`<polygon points="${hexPoints(base.x,yy+4,size*.96)}" fill="#7e8984" opacity=".55" stroke="#fff8e9" stroke-width="1"/>`;continue;}
-      cells+=`<polygon class="hex" points="${hexPoints(base.x,yy,size)}" fill="${hexColor(item.piece)}"/>${pieceIcon(item.piece,base.x,yy)}${item.level>1?`<circle cx="${base.x+22}" cy="${yy-21}" r="10" fill="#203f48" stroke="#f5e5bd" stroke-width="1.5"/><text class="height-badge" x="${base.x+22}" y="${yy-17.5}">${item.level}</text>`:''}${item.mini?`<text class="cell-label" x="${base.x}" y="${yy+23}">ATH</text>`:''}`;
+      cells+=`<polygon class="hex" points="${hexPoints(base.x,yy,size)}" fill="${hexColor(item.piece)}"/><polygon points="${hexPoints(base.x,yy,size*.89)}" fill="none" stroke="#fff" stroke-opacity=".26" stroke-width="1.2"/>${pieceIcon(item.piece,base.x,yy)}${item.level>1?`<circle cx="${base.x+22}" cy="${yy-21}" r="10" fill="#203f48" stroke="#f5e5bd" stroke-width="1.5"/><text class="height-badge" x="${base.x+22}" y="${yy-17.5}">${item.level}</text>`:''}${item.mini?`<text class="cell-label" x="${base.x}" y="${yy+23}">ATH</text>`:''}`;
     }}
-  $('boardSvg').setAttribute('viewBox',vb);$('boardSvg').innerHTML=`<defs><filter id="soft"><feGaussianBlur stdDeviation="1.8"/></filter></defs><g id="anchorLayer">${anchors}</g><g id="cityLayer">${cells}</g><g id="hoverLayer"></g>`;
+  boardViewBox={x:minX,y:minY,w:maxX-minX,h:maxY-minY};boardZoom=1;applyBoardViewBox();$('boardSvg').innerHTML=`<defs><filter id="soft"><feGaussianBlur stdDeviation="1.8"/></filter></defs><g id="anchorLayer">${anchors}</g><g id="cityLayer">${cells}</g><g id="hoverLayer"></g>`;
   $('boardSvg').setAttribute('preserveAspectRatio','xMidYMid meet');
 }
+function applyBoardViewBox(){
+  if(!boardViewBox)return;
+  const w=boardViewBox.w/boardZoom,h=boardViewBox.h/boardZoom;
+  const x=boardViewBox.x+(boardViewBox.w-w)/2,y=boardViewBox.y+(boardViewBox.h-h)/2;
+  $('boardSvg').setAttribute('viewBox',`${x} ${y} ${w} ${h}`);
+}
+function changeBoardZoom(delta){boardZoom=Math.max(1,Math.min(2.2,boardZoom+delta));applyBoardViewBox();}
 function renderHover(anchor){
   const layer=$('hoverLayer');if(!layer||!state)return;layer.innerHTML='';
   if(state.phase==='place'&&state.selectedTile){
@@ -531,26 +714,27 @@ function previewImpact(player,tile,candidate){
   return scoreDetails(temp,state).total-before;
 }
 function hexPoints(cx,cy,r){return Array.from({length:6},(_,i)=>{const a=(30+i*60)*Math.PI/180;return `${cx+Math.cos(a)*r},${cy+Math.sin(a)*r}`;}).join(' ');}
-function pieceIcon(piece,x,y){
-  const color='#fff9e9';let shapes='';
-  if(piece.kind==='quarry')shapes=`<path d="M-12 5 L-7 -5 L2 -8 L12 -2 L10 8 L-3 10 Z" fill="none" stroke="${color}" stroke-width="2"/><path d="M-5 -3 L2 5 M2 -7 L7 -2" stroke="${color}" stroke-width="2"/>`;
-  else if(piece.kind==='plaza'){
-    shapes=`<path d="M-14 3 Q0 -11 14 3 L14 7 H-14Z" fill="none" stroke="${color}" stroke-width="2"/><path d="M-10 7 V11 M0 7 V11 M10 7 V11" stroke="${color}" stroke-width="2"/>`;
-    const stars=Math.max(1,Math.min(3,piece.stars||1));for(let i=0;i<stars;i++)shapes+=`<polygon points="${starPoints((i-(stars-1)/2)*10,-9,4,1.8)}" fill="${color}"/>`;
-  }else if(piece.kind==='double'){
-    shapes=`<path d="M-13 9 L-13 -2 L-5 -9 L3 -2 L3 9 Z M1 9 L1 -2 L9 -9 L15 -2 L15 9 Z" fill="none" stroke="${color}" stroke-width="1.8"/><path d="M-9 2 H-1 M5 2 H12" stroke="${color}" stroke-width="1.5"/>`;
-  }else{
-    const d=piece.district;
-    if(d==='house')shapes=`<path d="M-13 -1 L0 -12 L13 -1 V11 H-13Z" fill="none" stroke="${color}" stroke-width="2.3"/><path d="M-4 11 V2 H4 V11 M-8 0 H-4 M5 0 H9" stroke="${color}" stroke-width="1.6"/>`;
-    if(d==='market')shapes=`<path d="M-13 -4 H13 L10 -11 H-10Z" fill="none" stroke="${color}" stroke-width="2"/><path d="M-11 -4 V9 M0 -4 V9 M11 -4 V9 M-14 9 H14" stroke="${color}" stroke-width="2"/><path d="M-7 -4 V-10 M0 -4 V-10 M7 -4 V-10" stroke="${color}" stroke-width="1.5"/>`;
-    if(d==='barracks')shapes=`<path d="M0 -13 L12 -8 V1 Q9 9 0 13 Q-9 9 -12 1 V-8Z" fill="none" stroke="${color}" stroke-width="2.1"/><path d="M-6 0 H6 M0 -6 V7" stroke="${color}" stroke-width="1.7"/>`;
-    if(d==='temple')shapes=`<path d="M-14 -5 L0 -13 L14 -5Z M-13 8 H13 M-10 -4 V7 M-3 -4 V7 M4 -4 V7 M11 -4 V7" fill="none" stroke="${color}" stroke-width="2"/><path d="M-15 10 H15" stroke="${color}" stroke-width="2"/>`;
-    if(d==='garden')shapes=`<path d="M0 10 V0 M0 2 Q-15 -1 -9 -12 Q1 -12 0 2 Q2 -13 12 -10 Q13 1 0 5" fill="none" stroke="${color}" stroke-width="2.2"/><path d="M-8 10 H8" stroke="${color}" stroke-width="2"/>`;
+function pieceArtwork(piece){
+  const cream='#fff4d9',dark='#34494a',gold='#e3c47e';
+  if(piece.kind==='quarry')return `<g stroke="${dark}" stroke-width="1.7" stroke-linejoin="round"><path d="M-13 8L-10 -3 -2 -12 7 -8 13 1 8 10 -3 12Z" fill="#d5d3c8"/><path d="M-10 -3L-2 2 7 -8M-2 2L-3 12M-2 2L13 1" fill="none"/><path d="M-7 -2L-2 -8 2 -5" stroke="#fff" stroke-width="1.5" fill="none"/></g>`;
+  if(piece.kind==='plaza'){
+    const accent=GAME_DATA.districts[piece.district]?.color||'#9b8559';
+    const stars=Math.max(1,Math.min(3,piece.stars||1));let marks='';
+    for(let i=0;i<stars;i++)marks+=`<polygon points="${starPoints((i-(stars-1)/2)*10,-1,4.7,2.1)}" fill="${accent}" stroke="#6e604a" stroke-width=".6"/>`;
+    return `<circle r="13" fill="#eee6d4" stroke="#a49a85" stroke-width="1.8"/><circle r="10.5" fill="none" stroke="#fffdf5" stroke-width="1"/>${marks}<path d="M-7 9H7" stroke="#a49a85" stroke-width="1"/>`;
   }
-  return `<g transform="translate(${x} ${y})">${shapes}</g>`;
+  if(piece.kind==='double')return `<g fill="${cream}" stroke="${dark}" stroke-width="1.4"><path d="M-14 8V-3L-6 -11 2 -3V8Z"/><path d="M0 8V-3L8 -11 15 -3V8Z"/><path d="M-8 1V5M7 1V5" stroke="${dark}"/></g>`;
+  const d=piece.district;
+  if(d==='house')return `<g stroke="${dark}" stroke-width="1.5" stroke-linejoin="round"><path d="M-14 -1L-5 -10 4 -1V9H-14Z" fill="${cream}"/><path d="M0 -3L8 -11 16 -3V9H0Z" fill="#f2dfb6"/><path d="M-8 2V9M5 2V9M-11 0H-7M8 0H12" fill="none"/><path d="M-17 10H17" stroke="${gold}" stroke-width="2"/></g>`;
+  if(d==='market')return `<g stroke="${dark}" stroke-width="1.5" stroke-linejoin="round"><path d="M-13 -4H13L10 -11H-10Z" fill="${cream}"/><path d="M-13 -4V9H13V-4" fill="#ead8ae"/><path d="M-13 -4Q-9 2 -5 -4Q-1 2 3 -4Q7 2 13 -4" fill="none" stroke="#a84e40" stroke-width="2.4"/><path d="M-6 2V9M5 2V9M-14 10H14" fill="none"/></g>`;
+  if(d==='barracks')return `<g stroke="${dark}" stroke-width="1.6" stroke-linejoin="round"><path d="M0 -13L12 -8V1Q9 9 0 13Q-9 9 -12 1V-8Z" fill="${cream}"/><path d="M0 -7V7M-6 0H6"/><path d="M-9 -10L9 8M9 -10L-9 8" stroke="#a85b48" stroke-width="1.5"/></g>`;
+  if(d==='temple')return `<g stroke="${dark}" stroke-width="1.5" stroke-linejoin="round"><path d="M-15 -6L0 -14 15 -6Z" fill="${cream}"/><path d="M-13 -4H13V8H-13Z" fill="#eadfc9"/><path d="M-10 -3V7M-3 -3V7M4 -3V7M11 -3V7M-16 9H16" fill="none" stroke-width="2"/><path d="M-17 11H17" stroke="${gold}" stroke-width="2"/></g>`;
+  if(d==='garden')return `<g stroke="${dark}" stroke-width="1.5" stroke-linejoin="round"><path d="M0 9V-2" stroke-width="2.3"/><path d="M0 1Q-14 0 -10 -11Q-2 -13 0 -2Q2 -14 12 -10Q15 0 0 4Z" fill="#e6efd0"/><path d="M-8 10H8M-6 7L-10 3M6 7L10 3" fill="none"/><circle cx="-5" cy="-6" r="1.4" fill="#fff" stroke="none"/></g>`;
+  return `<circle r="10" fill="${cream}"/>`;
 }
-function starPoints(cx,cy,r,inner){return Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*inner/r:r;return `${cx+Math.cos(a)*rr},${cy+Math.sin(a)*rr}`;}).join(' ');}
-function thumbIcon(piece,x,y){const sym=piece.kind==='quarry'?'◆':piece.kind==='plaza'?'✦':piece.kind==='double'?'Ⅱ':GAME_DATA.districts[piece.district]?.icon||'•';return `<text x="${x}" y="${y+4}" text-anchor="middle" fill="#fff9eb" font-size="${piece.kind==='plaza'?14:13}" font-family="Georgia" font-weight="bold">${sym}</text>`;}
+function pieceIcon(piece,x,y){return `<g transform="translate(${x} ${y})">${pieceArtwork(piece)}</g>`;}
+function starPoints(cx,cy,r,inner){return Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,rr=i%2?inner:r;return `${cx+Math.cos(a)*rr},${cy+Math.sin(a)*rr}`;}).join(' ');}
+function thumbIcon(piece,x,y){return `<g transform="translate(${x} ${y}) scale(.55)">${pieceArtwork(piece)}</g>`;}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 function selectMarket(index){
@@ -672,7 +856,9 @@ function renderGameAfterPrompt(){renderAll();maybeSetPrompt();}
 const originalRenderAll=renderAll;
 renderAll=function(){originalRenderAll();maybeSetPrompt();};
 
+$('zoomIn').addEventListener('click',()=>changeBoardZoom(.2));$('zoomOut').addEventListener('click',()=>changeBoardZoom(-.2));$('zoomFit').addEventListener('click',()=>{boardZoom=1;applyBoardViewBox();});
 $('boardSvg').addEventListener('pointermove',e=>{const target=e.target.closest('[data-cell]');if(!target)return;const a=parseKey(target.dataset.cell);renderHover(a);});
+$('boardSvg').addEventListener('pointerdown',e=>{const target=e.target.closest('[data-cell]');if(!target||!state)return;renderHover(parseKey(target.dataset.cell));},{passive:true});
 $('boardSvg').addEventListener('pointerleave',()=>{if($('hoverLayer'))$('hoverLayer').innerHTML='';$('previewText').textContent='';});
 $('boardSvg').addEventListener('click',e=>{const target=e.target.closest('[data-cell]');if(!target||!state)return;const a=parseKey(target.dataset.cell);if(state.phase==='place')placeSelected(a);else if(state.phase==='athenaPlace')placeAthenaReward(a);});
 $('rotateLeft').addEventListener('click',()=>rotateSelected(-1));$('rotateRight').addEventListener('click',()=>rotateSelected(1));$('cancelPlacement').addEventListener('click',undoTurn);
