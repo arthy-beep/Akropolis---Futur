@@ -202,6 +202,7 @@ main{max-width:1540px;padding-top:18px}
 .preview-valid{fill:rgba(95,154,106,.43);stroke:#427d52;stroke-width:2.2;stroke-dasharray:5 3}
 .preview-invalid{fill:rgba(183,83,65,.35);stroke:#a74c3d;stroke-width:2.2;stroke-dasharray:5 3}
 .height-badge{font-size:9px}
+.hex-stack-sides{filter:drop-shadow(0 1px 1.2px rgba(28,39,34,.28));pointer-events:none}.height-indicator{pointer-events:none}
 /* Score and utility controls */
 .game-actions .btn{border-radius:8px}
 .toast{bottom:calc(15px + env(safe-area-inset-bottom));z-index:60}
@@ -708,9 +709,9 @@ function renderAllCities(){
     const xy=c=>({x:Math.sqrt(3)*22*(c.q+c.r/2),y:33*c.r});
     const xs=items.map(x=>xy(x.pos).x),ys=items.map(x=>xy(x.pos).y),pad=28;
     const vb=`${Math.min(...xs)-pad} ${Math.min(...ys)-pad} ${Math.max(...xs)-Math.min(...xs)+pad*2||56} ${Math.max(...ys)-Math.min(...ys)+pad*2||56}`;
-    const art=items.map(x=>{const pt=xy(x.pos),y=pt.y-(x.level-1)*6;return `<polygon points="${hexPoints(pt.x,y,21)}" fill="${hexColor(x.piece)}" stroke="#665f50" stroke-width="1.5"/>${pieceIcon(x.piece,pt.x,y)}${x.level>1?`<circle cx="${pt.x+14}" cy="${y-14}" r="6" fill="#203f48"/><text x="${pt.x+14}" y="${y-11}" text-anchor="middle" font-size="8" fill="white">${x.level}</text>`:''}`;}).join('');
+    let art='',badges='';items.forEach(x=>{const pt=xy(x.pos),y=pt.y-(x.level-1)*6;if(x.level>1)art+=hexStackSideArt(pt.x,y,21,6);art+=`<polygon points="${hexPoints(pt.x,y,21)}" fill="${hexColor(x.piece)}" stroke="#665f50" stroke-width="1.5"/>${pieceIcon(x.piece,pt.x,y)}`;if(x.level>1)badges+=heightBadgeArt(pt.x,y,21,x.level);});
     const active=i===state.currentPlayer;
-    return `<button type="button" class="city-mini-card ${active?'active':''}" data-city-player="${i}" aria-label="Voir la cité et le score de ${escapeHtml(p.name)}"><div class="city-mini-title"><span>${escapeHtml(p.name)}</span><span>${active?'●':'Voir la cité ↗'}</span></div><svg class="city-mini-svg" viewBox="${vb}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g>${art}</g></svg><div class="city-mini-meta"><span>${items.length} cases</span><span>◆ ${p.stones} pierres · ${scorePlayer(p,state)} pts</span></div></button>`;
+    return `<button type="button" class="city-mini-card ${active?'active':''}" data-city-player="${i}" aria-label="Voir la cité et le score de ${escapeHtml(p.name)}"><div class="city-mini-title"><span>${escapeHtml(p.name)}</span><span>${active?'●':'Voir la cité ↗'}</span></div><svg class="city-mini-svg" viewBox="${vb}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g>${art}</g><g class="heightBadgeLayer">${badges}</g></svg><div class="city-mini-meta"><span>${items.length} cases</span><span>◆ ${p.stones} pierres · ${scorePlayer(p,state)} pts</span></div></button>`;
   }).join('');
   host.querySelectorAll('[data-city-player]').forEach(card=>{
     const i=Number(card.dataset.cityPlayer);
@@ -725,8 +726,8 @@ function opponentCitySvg(player){
   const xy=c=>({x:Math.sqrt(3)*28*(c.q+c.r/2),y:42*c.r});
   const xs=items.map(x=>xy(x.pos).x),ys=items.map(x=>xy(x.pos).y),pad=36;
   const vb=`${Math.min(...xs)-pad} ${Math.min(...ys)-pad} ${Math.max(...xs)-Math.min(...xs)+pad*2||72} ${Math.max(...ys)-Math.min(...ys)+pad*2||72}`;
-  const art=items.map(x=>{const pt=xy(x.pos),y=pt.y-(x.level-1)*7;return `<polygon points="${hexPoints(pt.x,y,27)}" fill="${hexColor(x.piece)}" stroke="#665f50" stroke-width="1.7"/>${pieceIcon(x.piece,pt.x,y)}${x.level>1?`<circle cx="${pt.x+18}" cy="${y-18}" r="7" fill="#203f48"/><text x="${pt.x+18}" y="${y-15}" text-anchor="middle" font-size="9" fill="white">${x.level}</text>`:''}`;}).join('');
-  return `<svg id="opponentCitySvg" viewBox="${vb}" role="img" aria-label="Cité de ${escapeHtml(player.name)}"><g>${art}</g></svg>`;
+  let art='',badges='';items.forEach(x=>{const pt=xy(x.pos),y=pt.y-(x.level-1)*7;if(x.level>1)art+=hexStackSideArt(pt.x,y,27,7);art+=`<polygon points="${hexPoints(pt.x,y,27)}" fill="${hexColor(x.piece)}" stroke="#665f50" stroke-width="1.7"/>${pieceIcon(x.piece,pt.x,y)}`;if(x.level>1)badges+=heightBadgeArt(pt.x,y,27,x.level);});
+  return `<svg id="opponentCitySvg" viewBox="${vb}" role="img" aria-label="Cité de ${escapeHtml(player.name)}"><g>${art}</g><g class="heightBadgeLayer">${badges}</g></svg>`;
 }
 function showOpponentCity(index,pin=false){
   if(!state||index<0||index>=state.players.length)return;
@@ -758,21 +759,24 @@ function renderBoard(){
   const minY=Math.min(...points.map(x=>x.y))-size*1.35,maxY=Math.max(...points.map(x=>x.y))+size*1.35;
   const vb=`${minX} ${minY} ${maxX-minX} ${maxY-minY}`;
   const anchors=all.map(c=>{const pt=xy(c);return `<polygon class="anchor-hex" data-cell="${c.q},${c.r}" points="${hexPoints(pt.x,pt.y,size)}"/>`;}).join('');
-  let cells='';
+  const renderItems=[];
   for(const [k,arr] of stacks){
     const pos=parseKey(k),base=xy(pos);arr.sort((a,b)=>a.level-b.level);
-    for(let i=0;i<arr.length;i++){
-      const item=arr[i],yy=base.y-(item.level-1)*12;
-      // Les tuiles au sol gardent exactement leur rendu plat d'origine.
-      // Une tranche fine apparaît uniquement sous une tuile posée en hauteur.
-      if(item.level>1) cells+=`<polygon class="hex-side" points="${hexPoints(base.x,yy+7,size*.96)}" fill="#59635f" stroke="#344743" stroke-width="1.15"/>`;
-      cells+=`<polygon class="hex" points="${hexPoints(base.x,yy,size)}" fill="${hexColor(item.piece)}" stroke="#fffaf0" stroke-width="2.1"/>`;
-      if(i===arr.length-1){
-        cells+=`${String(item.tileId).startsWith('start-')?`<polygon points="${hexPoints(base.x,yy,size*.98)}" fill="none" stroke="#b58a43" stroke-width="2.1" stroke-dasharray="3 2"/>`:''}${pieceIcon(item.piece,base.x,yy)}${item.level>1?`<circle cx="${base.x+22}" cy="${yy-21}" r="10" fill="#203f48" stroke="#f5e5bd" stroke-width="1.5"/><text class="height-badge" x="${base.x+22}" y="${yy-17.5}">${item.level}</text>`:''}${item.mini?`<text class="cell-label" x="${base.x}" y="${yy+23}">ATH</text>`:''}`;
-      }
+    arr.forEach((item,i)=>renderItems.push({item,pos,base,isTop:i===arr.length-1}));
+  }
+  // Dessiner les niveaux inférieurs avant les niveaux supérieurs, indépendamment de l'ordre des cases.
+  renderItems.sort((a,b)=>a.item.level-b.item.level||a.pos.r-b.pos.r||a.pos.q-b.pos.q);
+  let cells='',badges='';
+  for(const entry of renderItems){
+    const {item,pos,base,isTop}=entry,yy=base.y-(item.level-1)*12;
+    if(item.level>1)cells+=hexStackSideArt(base.x,yy,size,12);
+    cells+=`<polygon class="hex" points="${hexPoints(base.x,yy,size)}" fill="${hexColor(item.piece)}" stroke="#fffaf0" stroke-width="2.1"/>`;
+    if(isTop){
+      cells+=`${String(item.tileId).startsWith('start-')?`<polygon points="${hexPoints(base.x,yy,size*.98)}" fill="none" stroke="#b58a43" stroke-width="2.1" stroke-dasharray="3 2"/>`:''}${pieceIcon(item.piece,base.x,yy)}${item.mini?`<text class="cell-label" x="${base.x}" y="${yy+23}">ATH</text>`:''}`;
+      if(item.level>1)badges+=heightBadgeArt(base.x,yy,size,item.level);
     }
   }
-  boardViewBox={x:minX,y:minY,w:maxX-minX,h:maxY-minY};boardZoom=1;applyBoardViewBox();$('boardSvg').innerHTML=`<defs><filter id="soft"><feGaussianBlur stdDeviation="1.8"/></filter></defs><g id="anchorLayer">${anchors}</g><g id="cityLayer">${cells}</g><g id="hoverLayer"></g>`;
+  boardViewBox={x:minX,y:minY,w:maxX-minX,h:maxY-minY};boardZoom=1;applyBoardViewBox();$('boardSvg').innerHTML=`<defs><filter id="soft"><feGaussianBlur stdDeviation="1.8"/></filter></defs><g id="anchorLayer">${anchors}</g><g id="cityLayer">${cells}</g><g id="heightBadgeLayer">${badges}</g><g id="hoverLayer"></g>`;
   $('boardSvg').setAttribute('preserveAspectRatio','xMidYMid meet');
 }
 function applyBoardViewBox(){
@@ -787,14 +791,15 @@ function renderHover(anchor){
   if(state.phase==='place'&&state.selectedTile){
     const cand=evaluatePlacement(state.players[state.currentPlayer].city,state.selectedTile,anchor,state.rotation);state.previewValid=!!cand.valid;const cells=getFootprint(state.selectedTile,anchor,state.rotation),map=getTopMap(state.players[state.currentPlayer].city);
     const level=cand.level||1;
-    layer.innerHTML=cells.map(c=>{const x=Math.sqrt(3)*34*(c.q+c.r/2),y=51*c.r-(level-1)*12;return `${level>1?`<polygon class="hex-side preview-side" points="${hexPoints(x,y+7,33)}" fill="#59635f" stroke="#344743" stroke-width="1.15"/>`:''}<polygon class="${cand.valid?'preview-valid':'preview-invalid'}" points="${hexPoints(x,y,34)}" fill="${hexColor(c.piece)}" fill-opacity=".9"/>${pieceIcon(c.piece,x,y)}`;}).join('');
+    let previewArt='',previewBadges='';cells.forEach(c=>{const x=Math.sqrt(3)*34*(c.q+c.r/2),y=51*c.r-(level-1)*12;if(level>1)previewArt+=hexStackSideArt(x,y,34,12);previewArt+=`<polygon class="${cand.valid?'preview-valid':'preview-invalid'}" points="${hexPoints(x,y,34)}" fill="${hexColor(c.piece)}" fill-opacity=".9"/>${pieceIcon(c.piece,x,y)}`;if(level>1)previewBadges+=heightBadgeArt(x,y,34,level);});
+    layer.innerHTML=previewArt+previewBadges;
     if(cand.valid){const impact=previewImpact(state.players[state.currentPlayer],state.selectedTile,cand);$('previewText').textContent=`${cand.reason} · impact immédiat estimé ${impact>=0?'+':''}${impact} pt${Math.abs(impact)>1?'s':''}`;}
     else $('previewText').textContent=cand.reason;
     $('previewText').style.color=cand.valid?'#3b7650':'#a44f3f';
   }else if(state.phase==='athenaPlace'&&state.pendingReward){
     const {tops}=getTopMap(state.players[state.currentPlayer].city),top=tops.get(key(anchor.q,anchor.r));const valid=!top||!top.mini;
     const level=top?top.level+1:1;const x=Math.sqrt(3)*34*(anchor.q+anchor.r/2),y=51*anchor.r-(level-1)*12;
-    layer.innerHTML=`${level>1?`<polygon class="hex-side preview-side" points="${hexPoints(x,y+7,33)}" fill="#59635f" stroke="#344743" stroke-width="1.15"/>`:''}<polygon class="${valid?'preview-valid':'preview-invalid'}" points="${hexPoints(x,y,34)}"/>`;
+    layer.innerHTML=`${level>1?hexStackSideArt(x,y,34,12):''}<polygon class="${valid?'preview-valid':'preview-invalid'}" points="${hexPoints(x,y,34)}"/>${level>1?heightBadgeArt(x,y,34,level):''}`;
     $('previewText').textContent=valid?`Mini-tuile · niveau ${level}`:'Une mini-tuile ne peut pas recouvrir une autre mini-tuile.';$('previewText').style.color=valid?'#3b7650':'#a44f3f';
   }else{$('previewText').textContent='';}
 }
@@ -806,6 +811,17 @@ function previewImpact(player,tile,candidate){
   return scoreDetails(temp,state).total-before;
 }
 function hexPoints(cx,cy,r){return Array.from({length:6},(_,i)=>{const a=(30+i*60)*Math.PI/180;return `${cx+Math.cos(a)*r},${cy+Math.sin(a)*r}`;}).join(' ');}
+function hexStackSideArt(cx,cy,r,depth){
+  if(!depth)return '';
+  const dx=r*Math.sqrt(3)/2,half=r/2;
+  const left=`${cx-dx},${cy+half} ${cx},${cy+r} ${cx},${cy+r+depth} ${cx-dx},${cy+half+depth}`;
+  const right=`${cx},${cy+r} ${cx+dx},${cy+half} ${cx+dx},${cy+half+depth} ${cx},${cy+r+depth}`;
+  return `<g class="hex-stack-sides"><polygon points="${left}" fill="#535d58" stroke="#344743" stroke-width="${Math.max(.7,r*.035)}"/><polygon points="${right}" fill="#73786e" stroke="#344743" stroke-width="${Math.max(.7,r*.035)}"/><path d="M${cx-dx},${cy+half+depth} L${cx},${cy+r+depth} L${cx+dx},${cy+half+depth}" fill="none" stroke="#c2b79f" stroke-opacity=".48" stroke-width="${Math.max(.6,r*.025)}"/></g>`;
+}
+function heightBadgeArt(cx,cy,r,level){
+  const x=cx+r*.64,y=cy-r*.62,rad=Math.max(5.8,r*.29),fs=Math.max(7,r*.28);
+  return `<g class="height-indicator" style="filter:drop-shadow(0 1.5px 2px #172b2c88)"><circle cx="${x}" cy="${y}" r="${rad}" fill="#203f48" stroke="#f5e5bd" stroke-width="${Math.max(1,r*.045)}"/><circle cx="${x}" cy="${y}" r="${rad-1.6}" fill="none" stroke="#ffffff" stroke-opacity=".28" stroke-width=".7"/><text x="${x}" y="${y+fs*.34}" text-anchor="middle" font-family="Arial,sans-serif" font-size="${fs}" font-weight="800" fill="#fff" stroke="#203f48" stroke-width=".7" paint-order="stroke">${level}</text></g>`;
+}
 function pieceArtwork(piece){
   const cream='#fff4d9',dark='#34494a',gold='#e3c47e';
   if(piece.kind==='quarry')return `<g stroke="${dark}" stroke-width="1.7" stroke-linejoin="round"><path d="M-13 8L-10 -3 -2 -12 7 -8 13 1 8 10 -3 12Z" fill="#d5d3c8"/><path d="M-10 -3L-2 2 7 -8M-2 2L-3 12M-2 2L13 1" fill="none"/><path d="M-7 -2L-2 -8 2 -5" stroke="#fff" stroke-width="1.5" fill="none"/></g>`;
@@ -1036,7 +1052,7 @@ function openModal(title,text,action){$('modalTitle').textContent=title;$('modal
 $('modalCancel').addEventListener('click',()=>{$('modalBackdrop').style.display='none';modalAction=null;});
 $('modalConfirm').addEventListener('click',()=>{$('modalBackdrop').style.display='none';if(modalAction)modalAction();modalAction=null;});
 
-function scheduleAI(){if(!state||state.gameOver){clearTimeout(aiTimer);aiTimer=null;return;}const p=state.players[state.currentPlayer];if(p.type!=='ai'){clearTimeout(aiTimer);aiTimer=null;return;}if(!['pick','place','athenaPick','athenaPlace'].includes(state.phase))return;if(aiTimer)return;aiTimer=setTimeout(()=>{aiTimer=null;aiTurn();},5000);}
+function scheduleAI(){if(!state||state.gameOver){clearTimeout(aiTimer);aiTimer=null;return;}const p=state.players[state.currentPlayer];if(p.type!=='ai'){clearTimeout(aiTimer);aiTimer=null;return;}if(!['pick','place','athenaPick','athenaPlace'].includes(state.phase))return;if(aiTimer)return;aiTimer=setTimeout(()=>{aiTimer=null;aiTurn();},2000);}
 function aiTurn(){if(!state||state.gameOver)return;const p=state.players[state.currentPlayer];if(p.type!=='ai')return;
   if(state.phase==='athenaPick'){
     const id=state.pendingRewards[0],m=state.missions.find(x=>x.id===id);if(!m)return;chooseAthenaReward(0);return;
