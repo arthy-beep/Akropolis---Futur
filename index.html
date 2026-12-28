@@ -310,6 +310,10 @@ main{max-width:1540px;padding-top:18px}
 .selected-tile-preview svg{width:62px;height:45px}
 @media(max-width:700px){.selected-tile-preview{display:flex}.selected-tile-preview svg{width:54px;height:39px}}
 
+
+.opponent-overlay{display:none;position:fixed;inset:0;z-index:100;align-items:center;justify-content:center;padding:14px}.opponent-overlay.open{display:flex}.opponent-backdrop{position:absolute;inset:0;background:rgba(17,34,36,.68);backdrop-filter:blur(3px)}.opponent-dialog{position:relative;width:min(760px,100%);max-height:min(92svh,900px);overflow:auto;background:#faf7ef;border:1px solid #c9b991;border-radius:16px;padding:15px;box-shadow:0 20px 70px #0005}.opponent-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.opponent-dialog-head h2{margin:3px 0 0;color:#25464b}.opponent-city-wrap{margin-top:12px;border:1px solid #ded4c0;border-radius:12px;background:radial-gradient(ellipse at center,#fffdf7,#e9e1d1);height:min(42svh,390px);min-height:220px}.opponent-city-wrap svg{width:100%;height:100%;display:block}.opponent-score-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 7px;padding:10px 12px;border-radius:10px;background:#e9e3d5;color:#415850;font-size:13px}.opponent-score-head strong{font:700 25px Georgia,serif;color:#1c5660}.opponent-score-lines{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.opponent-score-line{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;background:#fffdf8;border:1px solid #e5ddce;border-radius:8px;font:12px Arial,sans-serif;color:#63716a}.opponent-score-line strong{color:#31534d;white-space:nowrap}.opponent-score-note{font:11px/1.45 Arial,sans-serif;color:#7a7b70;margin:10px 2px 0}.city-mini-card{cursor:pointer;transition:transform .15s,box-shadow .15s}.city-mini-card:hover,.city-mini-card:focus-visible{transform:translateY(-2px);box-shadow:0 5px 14px #253c321a;outline:2px solid #b99451;outline-offset:1px}.city-mini-card:focus-visible{outline-offset:3px}
+@media(max-width:600px){.opponent-overlay{padding:7px;align-items:flex-end}.opponent-dialog{padding:11px;border-radius:16px 16px 10px 10px;max-height:88svh}.opponent-city-wrap{height:34svh;min-height:190px}.opponent-score-lines{grid-template-columns:1fr 1fr}.opponent-score-line{padding:7px;font-size:10px}.opponent-score-head strong{font-size:22px}}
+
 </style>
 </head>
 <body>
@@ -431,6 +435,16 @@ main{max-width:1540px;padding-top:18px}
           <h2>Chronique du chantier</h2><div id="logList" class="log-list"></div>
         </section>
       </aside>
+    </div>
+    <div id="opponentOverlay" class="opponent-overlay" aria-hidden="true">
+      <div class="opponent-backdrop" data-opponent-close></div>
+      <section class="opponent-dialog" role="dialog" aria-modal="true" aria-labelledby="opponentTitle">
+        <header class="opponent-dialog-head"><div><div class="eyebrow">Cité adverse · calcul en direct</div><h2 id="opponentTitle">Cité du joueur</h2></div><button type="button" class="btn btn-light btn-small" data-opponent-close aria-label="Fermer">✕</button></header>
+        <div class="opponent-city-wrap"><svg id="opponentCitySvg" viewBox="0 0 500 360" role="img" aria-label="Cité de l’adversaire"></svg></div>
+        <div class="opponent-score-head"><span>Score estimé maintenant</span><strong id="opponentTotal">0 pts</strong></div>
+        <div id="opponentScoreLines" class="opponent-score-lines"></div>
+        <p class="opponent-score-note">Calcul provisoire selon les tuiles actuellement visibles, les places et les règles actives. Le score final peut évoluer jusqu’à la fin de la partie.</p>
+      </section>
     </div>
     <div id="scoreArea"></div>
     <p class="footer-note">Survolez ou touchez une case pour prévisualiser une pose. Une case de niveau supérieur doit reposer sur trois cases visibles de même hauteur provenant d’au moins deux tuiles. Le plateau et les actions sont sauvegardés automatiquement dans ce navigateur.</p>
@@ -637,7 +651,7 @@ function saveLocal(){if(!state)return;try{localStorage.setItem('acropole-prototy
 function readLocal(){try{const raw=localStorage.getItem('acropole-prototype-save');return raw?upgradeLegacyStartTile(JSON.parse(raw)):null;}catch(e){return null;}}
 function enterGame(s){state=upgradeLegacyStartTile(s);$('configScreen').style.display='none';$('gameScreen').style.display='block';renderAll();}
 function backToConfig(){state=null;$('gameScreen').style.display='none';$('configScreen').style.display='block';const saved=readLocal();$('resumeBox').style.display=saved&&!saved.gameOver?'flex':'none';}
-function renderAll(){if(!state)return;renderGameHeader();renderPlayers();renderAllCities();renderMarket();renderSelection();renderBoard();renderMissions();renderLog();renderScoreArea();saveLocal();scheduleAI();}
+function renderAll(){if(!state)return;renderGameHeader();renderPlayers();renderAllCities();renderMarket();renderSelection();renderBoard();renderMissions();renderLog();renderScoreArea();if(opponentPlayerIndex!==null&&$('opponentOverlay')?.classList.contains('open'))showOpponentCity(opponentPlayerIndex,opponentPinned);saveLocal();scheduleAI();}
 function renderGameHeader(){
   const p=state.players[state.currentPlayer];$('boardPlayerName').textContent=p.name;
   $('turnPill').textContent=state.gameOver?'Partie terminée':`Tour ${state.round} · ${p.name}`;
@@ -695,9 +709,46 @@ function renderAllCities(){
     const vb=`${Math.min(...xs)-pad} ${Math.min(...ys)-pad} ${Math.max(...xs)-Math.min(...xs)+pad*2||56} ${Math.max(...ys)-Math.min(...ys)+pad*2||56}`;
     const art=items.map(x=>{const pt=xy(x.pos),y=pt.y-(x.level-1)*6;return `<polygon points="${hexPoints(pt.x,y,21)}" fill="${hexColor(x.piece)}" stroke="#665f50" stroke-width="1.5"/>${pieceIcon(x.piece,pt.x,y)}${x.level>1?`<circle cx="${pt.x+14}" cy="${y-14}" r="6" fill="#203f48"/><text x="${pt.x+14}" y="${y-11}" text-anchor="middle" font-size="8" fill="white">${x.level}</text>`:''}`;}).join('');
     const active=i===state.currentPlayer;
-    return `<div class="city-mini-card ${active?'active':''}"><div class="city-mini-title"><span>${escapeHtml(p.name)}</span><span>${active?'●':''}</span></div><svg class="city-mini-svg" viewBox="${vb}" preserveAspectRatio="xMidYMid meet"><g>${art}</g></svg><div class="city-mini-meta"><span>${items.length} cases</span><span>◆ ${p.stones} pierres</span></div></div>`;
+    return `<button type="button" class="city-mini-card ${active?'active':''}" data-city-player="${i}" aria-label="Voir la cité et le score de ${escapeHtml(p.name)}"><div class="city-mini-title"><span>${escapeHtml(p.name)}</span><span>${active?'●':'Voir la cité ↗'}</span></div><svg class="city-mini-svg" viewBox="${vb}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g>${art}</g></svg><div class="city-mini-meta"><span>${items.length} cases</span><span>◆ ${p.stones} pierres · ${scorePlayer(p,state)} pts</span></div></button>`;
   }).join('');
+  host.querySelectorAll('[data-city-player]').forEach(card=>{
+    const i=Number(card.dataset.cityPlayer);
+    card.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&i!==state.currentPlayer)showOpponentCity(i,false);});
+    card.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')scheduleOpponentClose();});
+    card.addEventListener('focus',()=>{if(i!==state.currentPlayer)showOpponentCity(i,false);});
+    card.addEventListener('click',()=>{if(i!==state.currentPlayer)showOpponentCity(i,true);});
+  });
 }
+let opponentCloseTimer=null,opponentPinned=false,opponentPlayerIndex=null;
+function opponentCitySvg(player){
+  const {tops}=getTopMap(player.city),items=[...tops.entries()].map(([k,v])=>({pos:parseKey(k),...v}));
+  if(!items.length)return '';
+  const xy=c=>({x:Math.sqrt(3)*28*(c.q+c.r/2),y:42*c.r});
+  const xs=items.map(x=>xy(x.pos).x),ys=items.map(x=>xy(x.pos).y),pad=36;
+  const vb=`${Math.min(...xs)-pad} ${Math.min(...ys)-pad} ${Math.max(...xs)-Math.min(...xs)+pad*2||72} ${Math.max(...ys)-Math.min(...ys)+pad*2||72}`;
+  const art=items.map(x=>{const pt=xy(x.pos),y=pt.y-(x.level-1)*7;return `<polygon points="${hexPoints(pt.x,y,27)}" fill="${hexColor(x.piece)}" stroke="#665f50" stroke-width="1.7"/>${pieceIcon(x.piece,pt.x,y)}${x.level>1?`<circle cx="${pt.x+18}" cy="${y-18}" r="7" fill="#203f48"/><text x="${pt.x+18}" y="${y-15}" text-anchor="middle" font-size="9" fill="white">${x.level}</text>`:''}`;}).join('');
+  return `<svg id="opponentCitySvg" viewBox="${vb}" role="img" aria-label="Cité de ${escapeHtml(player.name)}"><g>${art}</g></svg>`;
+}
+function showOpponentCity(index,pin=false){
+  if(!state||index<0||index>=state.players.length)return;
+  clearTimeout(opponentCloseTimer);opponentPlayerIndex=index;opponentPinned=pin;
+  const p=state.players[index],detail=scoreDetails(p,state);
+  $('opponentTitle').textContent=p.name;
+  $('opponentCitySvg').outerHTML=opponentCitySvg(p);
+  $('opponentTotal').textContent=`${detail.total} pts`;
+  const lines=detail.categories.map(c=>`<div class="opponent-score-line"><span>${escapeHtml(c.label)} <small>(${c.raw}+${c.bonus}) × ${c.stars}✦</small></span><strong>${c.points} pts</strong></div>`);
+  lines.push(`<div class="opponent-score-line"><span>Pierres conservées</span><strong>${detail.stonePoints} pts</strong></div>`);
+  if(state.athena)lines.push(`<div class="opponent-score-line"><span>Statue d’Athéna</span><strong>${p.statueParts.length}/4</strong></div>`);
+  $('opponentScoreLines').innerHTML=lines.join('');
+  $('opponentOverlay').classList.add('open');$('opponentOverlay').setAttribute('aria-hidden','false');
+}
+function scheduleOpponentClose(){if(opponentPinned)return;clearTimeout(opponentCloseTimer);opponentCloseTimer=setTimeout(()=>closeOpponentCity(),350);}
+function closeOpponentCity(){clearTimeout(opponentCloseTimer);opponentPinned=false;opponentPlayerIndex=null;$('opponentOverlay').classList.remove('open');$('opponentOverlay').setAttribute('aria-hidden','true');}
+$('opponentOverlay').addEventListener('pointerenter',()=>clearTimeout(opponentCloseTimer));
+$('opponentOverlay').addEventListener('pointerleave',()=>{if(!opponentPinned)scheduleOpponentClose();});
+document.querySelectorAll('[data-opponent-close]').forEach(el=>el.addEventListener('click',closeOpponentCity));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOpponentCity();});
+
 function renderBoard(){
   const p=state.players[state.currentPlayer],{tops,stacks}=getTopMap(p.city),b=getCityBounds(p.city),size=34,step=34*1.5;
   const coords=[...tops.keys()].map(parseKey);const anchorMinQ=b.minQ-2,anchorMaxQ=b.maxQ+2,anchorMinR=b.minR-2,anchorMaxR=b.maxR+2;
