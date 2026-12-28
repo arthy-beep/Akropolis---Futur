@@ -468,12 +468,14 @@ const GAME_DATA = {
     {weight:1,cells:['quarry','plaza','plaza']}
   ],
   plazaStarValues:[1,1,1,2,2,3],
-  // Tuile de départ triangulaire à trois hexagones.
-  // La composition reste isolée ici pour pouvoir être alignée au matériel du livret.
+  // Tuile de départ Akropolis : 4 hexagones en Y.
+  // Une place Habitations bleue au centre, entourée de trois carrières.
+  // Les trois bras occupent un hexagone sur deux autour du centre.
   startTile:[
-    {offset:{q:0,r:0},piece:{kind:'quarry'}},
-    {offset:{q:1,r:0},piece:{kind:'plaza',district:'house',stars:1}},
-    {offset:{q:0,r:1},piece:{kind:'quarry'}}
+    {offset:{q:0,r:0},piece:{kind:'plaza',district:'house',stars:1}},
+    {offset:{q:1,r:0},piece:{kind:'quarry'}},
+    {offset:{q:0,r:-1},piece:{kind:'quarry'}},
+    {offset:{q:-1,r:1},piece:{kind:'quarry'}}
   ],
   variants:{
     house:{label:'Habitations',rule:'Groupe de valeur ≥ 10 : points doublés.'},
@@ -534,6 +536,21 @@ function makeReward(kind,id){
 function newPlayer(name,type,index){
   const start={id:`start-${index}`,level:1,mini:false,cells:clone(GAME_DATA.startTile).map(c=>({q:c.offset.q,r:c.offset.r,piece:c.piece}))};
   return {name,type,stones:GAME_DATA.initialStones[index]||1,city:[start],completedMissions:[],statueParts:[]};
+}
+// Migration douce des anciennes sauvegardes : si aucun autre élément n'a été posé,
+// remplace l'ancien départ à 3 cases par le départ officiel à 4 cases.
+function upgradeLegacyStartTile(save){
+  const upgradePlayers=players=>{
+    (players||[]).forEach(player=>{
+      if(!Array.isArray(player.city)||player.city.length!==1)return;
+      const start=player.city[0];
+      if(String(start.id||'').startsWith('start-')&&Array.isArray(start.cells)&&start.cells.length===3){
+        start.cells=clone(GAME_DATA.startTile).map(c=>({q:c.offset.q,r:c.offset.r,piece:c.piece}));
+      }
+    });
+  };
+  if(save){upgradePlayers(save.players);if(save.undoSnapshot)upgradePlayers(save.undoSnapshot.players);}
+  return save;
 }
 function getTopMap(city){
   const stacks=new Map();
@@ -617,8 +634,8 @@ function snapshotOf(s){const c=clone(s);delete c.undoSnapshot;return c;}
 function addLog(text){state.log.unshift({text,turn:state.round});if(state.log.length>40)state.log.length=40;}
 function showToast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2500);}
 function saveLocal(){if(!state)return;try{localStorage.setItem('acropole-prototype-save',JSON.stringify(state));}catch(e){console.warn('Sauvegarde locale impossible',e);}}
-function readLocal(){try{const raw=localStorage.getItem('acropole-prototype-save');return raw?JSON.parse(raw):null;}catch(e){return null;}}
-function enterGame(s){state=s;$('configScreen').style.display='none';$('gameScreen').style.display='block';renderAll();}
+function readLocal(){try{const raw=localStorage.getItem('acropole-prototype-save');return raw?upgradeLegacyStartTile(JSON.parse(raw)):null;}catch(e){return null;}}
+function enterGame(s){state=upgradeLegacyStartTile(s);$('configScreen').style.display='none';$('gameScreen').style.display='block';renderAll();}
 function backToConfig(){state=null;$('gameScreen').style.display='none';$('configScreen').style.display='block';const saved=readLocal();$('resumeBox').style.display=saved&&!saved.gameOver?'flex':'none';}
 function renderAll(){if(!state)return;renderGameHeader();renderPlayers();renderAllCities();renderMarket();renderSelection();renderBoard();renderMissions();renderLog();renderScoreArea();saveLocal();scheduleAI();}
 function renderGameHeader(){
@@ -653,7 +670,7 @@ function renderMarket(){
 function renderSelection(){
   const pick=state.phase==='pick';$('selectionStandard').style.display=(state.phase==='athenaPick'||state.phase==='athenaPlace')?'none':(window.matchMedia('(max-width: 700px)').matches?'flex':'block');$('selectedTilePreview').innerHTML=state.phase==='place'&&state.selectedTile?tileThumb(state.selectedTile):'';$('athenaPrompt').style.display=(state.phase==='athenaPick'||state.phase==='athenaPlace')?'block':'none';$('rotateControls').style.display=state.phase==='place'?'flex':'none';$('confirmPlacement').style.display=state.phase==='place'&&state.previewAnchor&&state.previewValid?'inline-flex':'none';
   if(state.phase==='pick'){$('selectionTitle').textContent='À vous de choisir';$('selectionHint').textContent=`Choisissez une tuile. Chaque tuile qui la précède coûte une pierre ; sans pierre, seule la première est accessible.`;$('placementHint').textContent='Sélectionnez une tuile dans le chantier.';}
-  else if(state.phase==='place'){$('selectionTitle').textContent='Placez votre tuile';$('selectionHint').textContent='Déplacez la tuile sur la cité, relâchez pour prévisualiser, puis confirmez la pose.';$('placementHint').textContent=state.previewAnchor?'Emplacement prévisualisé : vérifiez le sens puis confirmez.':'Faites glisser la tuile sur la cité pour prévisualiser.';}
+  else if(state.phase==='place'){$('selectionTitle').textContent='Placez votre tuile';$('selectionHint').textContent='Faites glisser ou touchez une case, puis relâchez pour verrouiller la position. Confirmez ensuite la pose.';$('placementHint').textContent=state.previewAnchor?'Position verrouillée : vous pouvez vérifier le sens puis confirmer. Touchez une autre case pour repositionner.':'Déplacez la tuile sur la cité puis relâchez : sa position restera fixée jusqu’à confirmation.';}
   else if(state.phase==='athenaPick'){$('selectionTitle').textContent='Récompense d’Athéna';$('selectionHint').textContent='Choisissez une mini-tuile offerte par la carte Construction validée.';$('placementHint').textContent='Choisissez une mini-tuile dans le panneau Athena.';}
   else if(state.phase==='athenaPlace'){$('selectionTitle').textContent='Placez la mini-tuile';$('selectionHint').textContent='Touchez une case de la cité pour ajouter votre mini-tuile gratuite.';$('placementHint').textContent='Choisissez une case pour la mini-tuile Athena.';}
   else {$('selectionTitle').textContent='Partie terminée';$('selectionHint').textContent='Le décompte final est disponible ci-dessous.';$('placementHint').textContent='Fin de la partie.';}
@@ -780,7 +797,7 @@ function finishTurn(){
   state.phase='pick';state.selectedTile=null;state.selectedIndex=null;state.rotation=0;state.previewAnchor=null;state.hoverAnchor=null;state.pendingReward=null;state.pendingMission=null;
   state.undoSnapshot=snapshotOf(state);renderAll();
 }
-function rotateSelected(n){if(state.phase!=='place')return;state.rotation=(state.rotation+n+6)%6;renderAll();if(state.previewAnchor)renderHover(state.previewAnchor);else if(state.hoverAnchor)renderHover(state.hoverAnchor);}
+function rotateSelected(n){if(state.phase!=='place')return;state.rotation=(state.rotation+n+6)%6;renderAll();if(state.previewAnchor){renderHover(state.previewAnchor);renderSelection();}else if(state.hoverAnchor){renderHover(state.hoverAnchor);renderSelection();}}
 function undoTurn(){if(!state?.undoSnapshot||state.gameOver)return;const snap=clone(state.undoSnapshot);state=snap;state.undoSnapshot=snapshotOf(state);renderAll();showToast('Le tour en cours a été annulé.');}
 
 function renderAthenaPrompt(){
@@ -874,12 +891,80 @@ const originalRenderAll=renderAll;
 renderAll=function(){originalRenderAll();maybeSetPrompt();};
 
 $('zoomIn').addEventListener('click',()=>changeBoardZoom(.2));$('zoomOut').addEventListener('click',()=>changeBoardZoom(-.2));$('zoomFit').addEventListener('click',()=>{boardZoom=1;applyBoardViewBox();});
+// Le déplacement (hover/drag) et la position validée au relâchement sont séparés.
+// Une fois le pointeur relâché, previewAnchor reste verrouillé pendant le trajet vers Confirmer.
 let boardPointerDown=false;
-$('boardSvg').addEventListener('pointermove',e=>{if(!state||state.phase!=='place')return;state.previewAnchor=null;const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-cell]');if(!el)return;renderHover(parseKey(el.dataset.cell));});
-$('boardSvg').addEventListener('pointerdown',e=>{if(!state)return;const target=e.target.closest('[data-cell]');if(!target)return;boardPointerDown=true;$('boardSvg').setPointerCapture?.(e.pointerId);renderHover(parseKey(target.dataset.cell));});
-$('boardSvg').addEventListener('pointerup',e=>{if(!boardPointerDown||!state)return;boardPointerDown=false;const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-cell]');if(!el)return;const a=parseKey(el.dataset.cell);if(state.phase==='place'){state.previewAnchor=a;renderHover(a);renderSelection();}else if(state.phase==='athenaPlace')placeAthenaReward(a);});
-$('boardSvg').addEventListener('pointerleave',()=>{if(!boardPointerDown&&state?.phase==='place'&&!state.previewAnchor){if($('hoverLayer'))$('hoverLayer').innerHTML='';$('previewText').textContent='';}});
-$('boardSvg').addEventListener('click',e=>{if(!state)return;const target=e.target.closest('[data-cell]');if(target&&state.phase==='place'){const a=parseKey(target.dataset.cell);state.previewAnchor=a;renderHover(a);renderSelection();}});
+let boardPointerId=null;
+let lastBoardAnchor=null;
+function boardCellAt(clientX,clientY){
+  const el=document.elementFromPoint(clientX,clientY)?.closest('[data-cell]');
+  return el?parseKey(el.dataset.cell):null;
+}
+function clearLiveBoardPreview(){
+  const layer=$('hoverLayer');
+  if(layer)layer.innerHTML='';
+  if($('previewText'))$('previewText').textContent='';
+}
+$('boardSvg').addEventListener('pointermove',e=>{
+  if(!state||state.phase!=='place')return;
+  // Pendant un drag, la tuile suit le pointeur. Hors drag, le hover ne remplace
+  // jamais une position déjà déposée/verrouillée.
+  if(boardPointerDown&&e.pointerId===boardPointerId){
+    const anchor=boardCellAt(e.clientX,e.clientY);
+    if(anchor){lastBoardAnchor=anchor;renderHover(anchor);}
+    return;
+  }
+  if(e.pointerType==='mouse'&&!state.previewAnchor){
+    const anchor=boardCellAt(e.clientX,e.clientY);
+    if(anchor)renderHover(anchor);
+    else clearLiveBoardPreview();
+  }
+});
+$('boardSvg').addEventListener('pointerdown',e=>{
+  if(!state)return;
+  const target=e.target.closest('[data-cell]');
+  if(!target)return;
+  if(state.phase==='place'){
+    boardPointerDown=true;boardPointerId=e.pointerId;lastBoardAnchor=parseKey(target.dataset.cell);
+    // Un nouveau toucher/clic sur la cité commence un nouveau placement ou repositionnement.
+    state.previewAnchor=null;state.previewValid=false;
+    $('boardSvg').setPointerCapture?.(e.pointerId);
+    renderHover(lastBoardAnchor);
+  }else if(state.phase==='athenaPlace'){
+    boardPointerDown=true;boardPointerId=e.pointerId;lastBoardAnchor=parseKey(target.dataset.cell);
+    $('boardSvg').setPointerCapture?.(e.pointerId);
+  }
+});
+$('boardSvg').addEventListener('pointerup',e=>{
+  if(!boardPointerDown||!state||e.pointerId!==boardPointerId)return;
+  const anchor=boardCellAt(e.clientX,e.clientY)||lastBoardAnchor;
+  boardPointerDown=false;boardPointerId=null;
+  if(state.phase==='place'&&anchor){
+    // Verrouillage : les mouvements ultérieurs vers le bouton de confirmation
+    // ne modifient plus cette ancre. Pour déplacer, il suffit de recommencer sur la cité.
+    state.previewAnchor=anchor;
+    renderHover(anchor);
+    renderSelection();
+  }else if(state.phase==='athenaPlace'&&anchor){
+    placeAthenaReward(anchor);
+  }
+  lastBoardAnchor=null;
+});
+$('boardSvg').addEventListener('pointercancel',e=>{
+  if(e.pointerId!==boardPointerId)return;
+  boardPointerDown=false;boardPointerId=null;lastBoardAnchor=null;
+  // Si le navigateur annule le geste, on conserve une position déjà verrouillée.
+  if(state?.phase==='place'&&!state.previewAnchor)clearLiveBoardPreview();
+});
+$('boardSvg').addEventListener('pointerleave',()=>{
+  // Le preview verrouillé est volontairement conservé à la sortie du plateau.
+  if(!boardPointerDown&&state?.phase==='place'&&!state.previewAnchor)clearLiveBoardPreview();
+});
+$('boardSvg').addEventListener('click',e=>{
+  if(!state||state.phase!=='place'||boardPointerDown)return;
+  const target=e.target.closest('[data-cell]');
+  if(target){const anchor=parseKey(target.dataset.cell);state.previewAnchor=anchor;renderHover(anchor);renderSelection();}
+});
 $('confirmPlacement').addEventListener('click',()=>{if(state?.phase==='place'&&state.previewAnchor)placeSelected(state.previewAnchor);});
 $('rotateLeft').addEventListener('click',()=>rotateSelected(-1));$('rotateRight').addEventListener('click',()=>rotateSelected(1));$('cancelPlacement').addEventListener('click',undoTurn);
 $('undoBtn').addEventListener('click',undoTurn);
